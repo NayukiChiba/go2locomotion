@@ -1,0 +1,6 @@
+run,seed,mode,num_envs,progress_weight,angular_tracking_factor,parent_checkpoint,parent_run_id,start_iteration,end_exclusive,env_steps,swanlab_id,logging_mode,checkpoint,sha256
+pilot-reward_only,103,baseline,64,4.0,1.0,,,0,6,9216,mfr78ncj,offline,pilot-reward_only/model_5.pt,1011e9a6a9652feb6617ed589d015064d4e46f3ddbec3a4de22bf253faed031e
+resume-reward_only,103,baseline,64,4.0,1.0,pilot-reward_only/model_5.pt,mfr78ncj,6,10,6144,wjaq6wmd,offline,resume-reward_only/model_9.pt,0945f0668e17f5ba32c35249bbb94818e933804e52cb0cbb20520918e3774608
+reward_only42,42,baseline,512,4.0,1.0,,,0,500,6144000,1cwpk5eu,offline,reward_only42/model_499.pt,d747a2ceb6ed3757e807326170d1300f246f7200cd8a1b27c7cba58e644c3116
+reward_only43,43,baseline,512,4.0,1.0,,,0,500,6144000,pqliztzj,offline,reward_only43/model_499.pt,75aefbf57103ce683b9932e29ccc71cfb323601288d768a9bac113f72bad9ffc
+reward_only44,44,baseline,512,4.0,1.0,,,0,500,6144000,bgti0oce,offline,reward_only44/model_499.pt,0aa414feeaea98cacceb270b11a5a2f5e1703bde7de990527da8f478bf2f47b6

@@ -62,7 +62,7 @@ python main.py export
 python main.py smoke
 ```
 
-辨识不通过时训练会拒绝继续。训练阶段可用 `--archive` 指向 Drive，保存每 50 轮和末次检查点。训练预算、辨识超参数和种子分别在 `configs/experiments/go2_balance.yaml` 与 `configs/go2_study.yaml`。训练试验的中断与恢复记录、离线日志和回合表分目录保存。跨设备重训可能产生数值差异。论文源码由独立仓库管理。
+辨识不通过时训练会拒绝继续。训练阶段可用 `--archive` 指向 Drive，保存每 50 轮和末次检查点。训练预算、辨识超参数和种子分别在 `configs/experiments/go2_balance.yaml` 与 `configs/go2_study.yaml`。训练试验的中断与恢复记录、离线日志和回合表分目录保存。跨设备重训可能产生数值差异。用 `python main.py freeze` 首次冻结实验，`python main.py verify` 只读复核。原始清单保存在 `outputs/runs/identification/freeze.json`，其同目录的 `source-revision.json` 仅记录后续源码和依赖变更。论文独立编译，见 [课程报告](go2locomotion-reports/README.md)。
 
 ## 开发环境
 

@@ -9,6 +9,6 @@
 | [RSL-RL](https://github.com/leggedrobotics/rsl_rl) | 5.4.2，BSD-3-Clause | PPO 与策略标准化 |
 | [PyTorch](https://github.com/pytorch/pytorch) | 2.9.1，BSD 风格 | 训练、推理与 TorchScript |
 | [SwanLab](https://github.com/SwanHubX/SwanLab) | 0.10.7，Apache-2.0 | 离线训练日志 |
-| [WHU-Thesis](https://github.com/NayukiChiba/whu-thesis/tree/4f116f00128ea19243052d9329696927a7723277) | LPPL 1.3c | 报告排版，独立检出上游模板 |
+| [WHU-Thesis](https://github.com/NayukiChiba/whu-thesis/tree/4f116f00128ea19243052d9329696927a7723277) | LPPL 1.3c | 报告排版，模板随 [go2locomotion-reports](go2locomotion-reports/) 分发，见 [许可证](go2locomotion-reports/LICENSE) |
 
-交付物不捆绑第三方仓库、预训练策略或模型资产。原始权重由本项目在 Go2 仿真中训练。漂移、奖励增量、辨识、评估与复核工具由项目实现。文献见最终报告，AI 辅助范围见报告末页。
+WHU-Thesis 源自 [whutug/whu-thesis](https://github.com/whutug/whu-thesis)，保留原文件内容，原说明改名为 README.upstream.md。交付物未捆绑外部预训练策略或机器人模型资产。原始权重由本项目在 Go2 仿真中训练。漂移、奖励增量、辨识、评估与复核工具由项目实现。文献见最终报告，AI 辅助范围见报告末页。

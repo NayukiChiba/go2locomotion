@@ -49,7 +49,7 @@ SwanLab 0.10.6 将 `SWANLAB_PROJECT` 解析为项目配置对象。项目名在 
 
 打开 `notebooks/colab/main.ipynb`。在 Colab 的 **Secrets** 中添加 `WHU_SWANLAB_WORKSPACE` 和 `SWANLAB_API_KEY`，并授予当前 Notebook 访问权限。「准备工作」会在独立 Go2 环境安装 SwanLab，用 Colab SDK 读取 Secrets，再由训练进程继承配置。也可以在远端源码目录的 `.env` 中配置两项。默认使用 `configs/swanlab.yaml` 中的 `training_mode: online`。 [Colab Secrets SDK](https://github.com/googlecolab/colabtools/blob/main/google/colab/userdata.py) · [SwanLab 运行模式](https://docs.swanlab.cn/api/py-init.html)
 
-每次 PPO 训练与续训都建立 SwanLab 实验，同时保存原始 TensorBoard 事件。实验记录 `Train/mean_reward`、`Train/mean_episode_length`、`Loss/surrogate`、`Perf/total_fps` 等实际指标。默认同步到私有项目。在线模式会在训练前验证密钥和连接，认证失败时退出。认证通过后若云端实验初始化失败，SDK 可退回离线记录。可用 `--swanlab-mode offline` 或 `WHU_SWANLAB_TRAINING_MODE=offline` 显式选择离线记录，联网后同步。
+每次 PPO 训练与续训都建立 SwanLab 实验，同时保存原始 TensorBoard 事件。实验记录 `Train/mean_reward`、`Train/mean_episode_length`、`Loss/surrogate`、`Perf/total_fps` 等实际指标。命令行训练默认只写入本地，使用 `--swanlab-mode online` 开启同步。批量实验固定离线记录。在线模式会在训练前验证密钥和连接，认证失败时退出。认证通过后若云端实验初始化失败，SDK 可退回离线记录。可用 `--swanlab-mode offline` 或 `WHU_SWANLAB_TRAINING_MODE=offline` 显式选择离线记录，联网后同步。
 
 实验的配置页包含本次实际生效的环境配置 `env` 和 PPO 配置 `agent`。云端以结构化参数显示这两份配置，函数和类以限定名称记录。离线模式先将配置写入 SwanLab 日志，同步实验时一并上传。 [SwanLab 实验配置](https://docs.swanlab.cn/guide_cloud/experiment_track/set-experiment-config.html)
 

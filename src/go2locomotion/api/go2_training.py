@@ -87,6 +87,19 @@ def run_go2_training(
     tracking_mode = (
         swanlab_mode if swanlab_mode is not None else swanlab_config.training_mode
     )
+    workspace = swanlab_config.workspace
+    if tracking_mode == "offline":
+        workspace = workspace or "local"
+        print(
+            "SwanLab 离线记录，日志保存在",
+            output / "swanlab",
+            file=sys.stderr,
+            flush=True,
+        )
+    elif tracking_mode == "online":
+        print("SwanLab 在线记录，训练前将检查登录状态", file=sys.stderr, flush=True)
+    else:
+        raise ValueError("SwanLab 训练模式需为 online 或 offline")
     run = TrainingRun(
         plan=TrainingPlan(
             task=go2_baseline_config.task,
@@ -120,6 +133,10 @@ def run_go2_training(
         else ""
     )
 
+    if tracking_mode == "online" and not (workspace and api_key):
+        raise ValueError(
+            "在线记录需要在 .env 中填写 WHU_SWANLAB_WORKSPACE 和 SWANLAB_API_KEY。使用 --swanlab-mode offline 可在本地记录"
+        )
     print("检查 Go2 训练环境", file=sys.stderr, flush=True)
     from go2locomotion.infrastructure.go2_training import (
         train_mjlab_go2,
@@ -130,13 +147,13 @@ def run_go2_training(
 
     check_training_environment(
         run,
-        workspace=swanlab_config.workspace,
+        workspace=workspace,
         project=swanlab_config.project,
         swanlab_mode=tracking_mode,
         api_key=api_key,
     )
     tracking = SwanLabTracking(
-        workspace=swanlab_config.workspace,
+        workspace=workspace,
         project=swanlab_config.project,
         mode=tracking_mode,
     )

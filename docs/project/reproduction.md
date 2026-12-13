@@ -38,12 +38,12 @@ python main.py play --scene push --at 5.3
 选择 [Google Colab](../deployment/colab.md) 或[本地 NVIDIA GPU](../deployment/local-gpu.md)，按对应步骤准备 Python 3.13、Unitree、mjlab、PyTorch 和 RSL-RL。确认 GPU 可用。若使用免费 GPU 且暂时无额度，可先在本地完成数据复核，待 GPU 可用再继续。
 
 ```bash
-export MUJOCO_GL=egl OMP_NUM_THREADS=2
-export WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 python main.py go2
 python main.py train
 python main.py eval
 ```
+
+Linux 仿真自动使用 EGL，单次任务默认分配两个 OpenMP 线程，已有的渲染和线程设置优先。命令行训练默认离线记录。需要在线同步时，按 [SwanLab 登录说明](../deployment/colab/swanlab.md) 配置个人凭据后使用 `train improved --swanlab-mode online`。
 
 默认短训只更新 10 轮。`eval` 不带参数时读取最近一次已完成且保留权重的标准训练。下面是正式的单种子对照。
 

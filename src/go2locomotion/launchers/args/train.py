@@ -33,5 +33,5 @@ def configure_train(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--swanlab-mode",
         choices=("online", "offline"),
-        help="覆盖 configs/swanlab.yaml 中的训练日志模式",
+        help="默认离线记录，选择 online 后需要配置工作空间和密钥",
     )

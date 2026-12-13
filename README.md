@@ -7,12 +7,12 @@
 从仓库根目录用 Bash 运行。训练环境已准备好时，以下命令依次检查仿真、短训 10 轮并评估最近完成的策略。
 
 ```bash
-export MUJOCO_GL=egl OMP_NUM_THREADS=2
-export WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 python main.py go2
 python main.py train
 python main.py eval
 ```
+
+Linux 上的仿真默认使用 EGL 和两个 OpenMP 线程。程序启动时会提示当前设置。训练日志默认保存在本地，无需登录 SwanLab。
 
 首次使用请先[安装训练环境](#安装训练环境)。已有权重和轨迹可直接[加载模型与回放](#本地复核与回放)。运行 `python main.py --help` 或 `python main.py ablation --help` 查看参数。
 
@@ -35,13 +35,11 @@ uv --no-config pip install --torch-backend cu128 --overrides /tmp/go2-constraint
   'unitree-rl-mjlab @ git+https://github.com/unitreerobotics/unitree_rl_mjlab.git@f954f6e28d214153a340e43e475853cbcc16df88' \
   mjlab==1.6.0 torch==2.9.1 rsl-rl-lib==5.4.2 mujoco==3.11.0 \
   mujoco-warp==3.11.0 warp-lang==1.19.0 matplotlib==3.11.2 swanlab==0.10.7
-export MUJOCO_GL=egl OMP_NUM_THREADS=2
-export WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 python main.py go2
 python main.py train --experiment go2_gpu_smoke
 ```
 
-最后一条命令只用两个环境做一轮 GPU 检查。新终端需重新激活虚拟环境并设置上述环境变量。
+最后一条命令只用两个环境做一轮 GPU 检查。新终端只需重新激活虚拟环境。
 
 ## 基线与改进实验
 

@@ -3,8 +3,10 @@
 import argparse
 import os
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
+from configs import paths, read_secret
 from go2locomotion.api import (
     PRESETS,
     check_policy,
@@ -23,6 +25,34 @@ from go2locomotion.launchers.args.study import (
     configure_study,
 )
 from go2locomotion.launchers.args.train import configure_train
+
+
+@contextmanager
+def _simulation_environment(args: argparse.Namespace):
+    """在导入仿真依赖前补齐进程默认值，不改变回放或复核环境。"""
+    if args.command not in {"go2", "train", "eval", "evaluate", "smoke"} and not (
+        args.command == "adaptive" and args.stage in {"collect", "batch", "smoke"}
+    ):
+        yield
+        return
+
+    defaults = {"OMP_NUM_THREADS": "2"}
+    if sys.platform.startswith("linux"):
+        defaults["MUJOCO_GL"] = "egl"
+    added = {key: value for key, value in defaults.items() if key not in os.environ}
+    try:
+        os.environ.update(added)
+        backend = os.environ.get("MUJOCO_GL", "系统默认")
+        threads = os.environ["OMP_NUM_THREADS"]
+        print(
+            f"MuJoCo 渲染使用 {backend}，OpenMP 线程数为 {threads}",
+            file=sys.stderr,
+            flush=True,
+        )
+        yield
+    finally:
+        for key in added:
+            os.environ.pop(key, None)
 
 
 def run_cli() -> None:
@@ -87,7 +117,13 @@ def run_cli() -> None:
             preset = options.pop("preset")
             if preset:
                 options["experiment"] = PRESETS[preset]
-        handler(**options)
+            if options["swanlab_mode"] is None:
+                options["swanlab_mode"] = (
+                    read_secret("WHU_SWANLAB_TRAINING_MODE", env_file=paths.env_file)
+                    or "offline"
+                )
+        with _simulation_environment(args):
+            handler(**options)
     except KeyboardInterrupt:
         if args.command != "play":
             raise

@@ -2,6 +2,7 @@
 
 import multiprocessing
 import os
+import sys
 import traceback
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
@@ -35,22 +36,16 @@ def run_worker(action: Callable[[], None], log: Path, threads: int = 1) -> None:
         target=_worker, args=(action, log)
     )
     # spawn 在加载配置前继承环境，子进程启动后立即恢复父进程。
-    env = {
-        "MUJOCO_GL": "egl",
-        "OMP_NUM_THREADS": str(threads),
-        "MPLBACKEND": "Agg",
-        "WHU_SWANLAB_WORKSPACE": os.environ.get("WHU_SWANLAB_WORKSPACE") or "local",
-    }
-    previous = {k: os.environ.get(k) for k in env}
+    defaults = {"OMP_NUM_THREADS": str(threads), "MPLBACKEND": "Agg"}
+    if sys.platform.startswith("linux"):
+        defaults["MUJOCO_GL"] = "egl"
+    env = {k: v for k, v in defaults.items() if k not in os.environ}
     try:
         os.environ.update(env)
         process.start()
     finally:
-        for key, value in previous.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
+        for key in env:
+            os.environ.pop(key, None)
     try:
         process.join()
     except KeyboardInterrupt:

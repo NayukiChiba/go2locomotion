@@ -19,8 +19,6 @@ cd go2locomotion
 
 ```bash
 source /content/env/bin/activate
-export MUJOCO_GL=egl OMP_NUM_THREADS=2
-export WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 python main.py go2
 python main.py train --experiment go2_gpu_smoke
 python main.py train improved

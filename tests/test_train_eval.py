@@ -148,3 +148,69 @@ def test_eval_explicit_checkpoint_and_output(directories, monkeypatch, tmp_path)
         ]
         == 43
     )
+
+
+def test_simulation_defaults_are_scoped_to_command(monkeypatch, capsys):
+    from go2locomotion.launchers import cli
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    for name in ("MUJOCO_GL", "OMP_NUM_THREADS", "WHU_SWANLAB_TRAINING_MODE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(cli, "read_secret", lambda *args, **kwargs: "")
+    seen = []
+
+    def train(**kw):
+        seen.append(
+            (os.environ["MUJOCO_GL"], os.environ["OMP_NUM_THREADS"], kw["swanlab_mode"])
+        )
+
+    monkeypatch.setattr(cli, "run_go2_training", train)
+    command(monkeypatch, "train")
+    assert seen == [("egl", "2", "offline")]
+    assert "egl" in capsys.readouterr().err
+    assert not {"MUJOCO_GL", "OMP_NUM_THREADS"}.intersection(os.environ)
+    monkeypatch.setenv("MUJOCO_GL", "glfw")
+    monkeypatch.setenv("OMP_NUM_THREADS", "5")
+    command(monkeypatch, "train", "--swanlab-mode", "online")
+    assert seen[-1] == ("glfw", "5", "online")
+    assert os.environ["OMP_NUM_THREADS"] == "5"
+
+
+def test_offline_training_without_credentials(directories, monkeypatch, capsys):
+    monkeypatch.setattr(
+        go2_training,
+        "swanlab_config",
+        SimpleNamespace(workspace="", project="test", training_mode="online"),
+    )
+    check = Mock()
+    monkeypatch.setattr(go2_training, "check_training_environment", check)
+    monkeypatch.setattr(
+        go2_training, "read_secret", Mock(side_effect=AssertionError("不应读取密钥"))
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "go2locomotion.infrastructure.go2_training",
+        SimpleNamespace(train_mjlab_go2=Mock(return_value={})),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "go2locomotion.infrastructure.swanlab_tracking",
+        SimpleNamespace(SwanLabTracking=SimpleNamespace),
+    )
+    go2_training.run_go2_training(swanlab_mode="offline")
+    assert check.call_args.kwargs["workspace"] == "local"
+    assert check.call_args.kwargs["api_key"] == ""
+    assert "离线" in capsys.readouterr().err
+
+
+def test_utility_commands_do_not_apply_gpu_defaults(monkeypatch):
+    from go2locomotion.launchers import cli
+
+    monkeypatch.delenv("MUJOCO_GL", raising=False)
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+
+    def verify():
+        assert not {"MUJOCO_GL", "OMP_NUM_THREADS"}.intersection(os.environ)
+
+    monkeypatch.setattr(cli, "verify_study", verify)
+    command(monkeypatch, "verify")

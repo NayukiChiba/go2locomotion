@@ -208,6 +208,8 @@ def run_go2_study(
         video: 是否同时生成视频。
     """
     ablation = paths.runs_dir / "ablation" / "raw"
+    if stage in ("train", "run", "balance"):
+        print("批量训练使用 SwanLab 离线记录，日志随各组训练结果保存", flush=True)
     if protocol == "adaptive":
         from go2locomotion.infrastructure.study.adaptive_files import AdaptiveFiles
 

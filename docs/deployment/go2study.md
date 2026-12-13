@@ -49,7 +49,6 @@ cp .cache/unitree/LICENSE .cache/unitree_go2/
 在 Colab 先[挂载 Drive](./colab/mount-drive.md)。本地 GPU 直接按[六组配对实验](../project/reproduction.md#六组配对实验)操作。以下命令在同一 Bash 会话执行。
 
 ```bash
-export MUJOCO_GL=egl WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 base=/content/drive/MyDrive/go2locomotion/outputs
 archive="$base/ablation-$(date +%Y%m%d-%H%M%S)"
 ```
@@ -83,7 +82,7 @@ python main.py ablation replay
 ```bash
 ( cd "$archive/reward_only42" && sha256sum -c model_250.pt.sha256 ) &&
 python main.py train --experiment go2_reward_only --seed 42 --iterations 249 \
-  --resume "$archive/reward_only42/model_250.pt" --swanlab-mode offline
+  --resume "$archive/reward_only42/model_250.pt"
 ```
 
 独立续训会保留父模型关系。正式协议要求从头训练的完整清单，无法直接用续训片段代替完整种子。中断后重跑正式对照时使用新的本地和 Drive 目录，复用已核对的完整种子，单独补跑中断的种子。
@@ -114,9 +113,8 @@ python main.py train --experiment go2_reward_only --seed 42 --iterations 249 \
 下例显式指定训练和评估目录。
 
 ```bash
-export MUJOCO_GL=egl WHU_SWANLAB_WORKSPACE=local
 python main.py train improved \
-  --swanlab-mode offline --output outputs/verify-progress
+  --output outputs/verify-progress
 python main.py eval outputs/verify-progress/model_499.pt \
   --output outputs/verify-progress-evaluation
 ```

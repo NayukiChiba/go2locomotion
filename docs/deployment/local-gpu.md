@@ -26,12 +26,10 @@ uv --no-config pip install --torch-backend cu128 --overrides /tmp/go2-constraint
 
 ## 3　验证 CUDA 与仿真
 
-每次打开新终端，重新激活环境并设置环境变量。多卡机器可在启动前设置 `CUDA_VISIBLE_DEVICES` 选择显卡。只暴露一张卡时，进程内使用 `cuda:0`。
+每次打开新终端，重新激活虚拟环境即可。多卡机器可在启动前设置 `CUDA_VISIBLE_DEVICES` 选择显卡。只暴露一张卡时，进程内使用 `cuda:0`。
 
 ```bash
 source .venv/bin/activate
-export MUJOCO_GL=egl OMP_NUM_THREADS=2
-export WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 python -c 'import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name(0))'
 python main.py go2
 python main.py train --experiment go2_gpu_smoke

@@ -37,7 +37,7 @@ explicit = true # 仅当指定索引时才使用，避免干扰其他包的安�
 
 # 镜像源不好用，尽量使用官方源，或者根据需要选择其他可靠的镜像源
 [tool.uv.sources]
-torch = { index = "pytorch-cu128-original" }
+torch = [{ index = "pytorch-cu128-original", marker = "sys_platform != 'darwin'" }]
 torchvision = { index = "pytorch-cu128-original" }
 torchaudio = { index = "pytorch-cu128-original" }
 
@@ -62,6 +62,7 @@ dependencies = [
 # 可选依赖组（兼容 pip install ".[dev]" 方式安装）
 [project.optional-dependencies]
 play = ["mujoco==3.11.0"]
+course = ["numpy>=2.2", "torch==2.9.1", "pymupdf>=1.26"]
 dev = [
     "pytest>=9.0.3",
     "ruff>=0.15.12",

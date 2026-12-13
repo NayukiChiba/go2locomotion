@@ -1,0 +1,20 @@
+{
+  "seconds": 73.05270731500002,
+  "weights": {
+    "balance42": "61e85ec3d9229794acf49b62493f234bf55d107599806358f323097865158de3",
+    "balance43": "c566380e94bcc9674905956a811fa629023622a5fdbab7fb486154706ce362be",
+    "balance44": "7bf827c77587ec52e092bc8de2a58759dcfa8c98d4649116e1755cfad88c7902"
+  },
+  "episodes": 540,
+  "feet": [
+    20,
+    32,
+    44,
+    56
+  ],
+  "contact_counts": [
+    17124,
+    18800,
+    21558
+  ]
+}

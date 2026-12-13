@@ -21,6 +21,12 @@ VS Code 安装 Python Debugger 后，在“运行和调试”中选择“Go2 训
 
 每次执行 `python main.py train` 都会先验证设备、输出和 SwanLab 配置。部署时也可单独运行 `uv run --no-sync tests/server/check_train_environment.py`，额外执行几步 Go2 仿真。
 
+## 本地可视化
+
+在已准备好回放素材的环境运行 `python main.py play`，或在 VS Code 中启动“Go2 可视化 (play)”。默认循环播放主方案 `progress42` 的侧推回合。空格暂停或继续，关闭窗口结束。Mac 只需 MuJoCo 和已有姿态记录，无需 CUDA 或重新训练。
+
+[首次配置与场景切换](docs/deployment/go2study.md#play) · [原生窗口截图](outputs/figures/go2study-m3-20261213-01/viewer/) · [截图与权重索引](outputs/figures/go2study-m3-20261213-01/viewer/frames.csv)
+
 ## Go2 对照实验
 
 [训练、评估和回放命令](docs/deployment/go2study.md) · [三种子实验记录](docs/plan/go2study.md) · [结果和图表](outputs/figures/go2study-20261212-121328/)

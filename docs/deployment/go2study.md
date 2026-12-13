@@ -15,6 +15,35 @@ uv --no-config pip install --python /content/env/bin/python --torch-backend cu12
 
 要复现 12 月 12 日的旧批次，运行 `python main.py study run`，依次执行传感器审计、训练、评估、统计、绘图和回放。默认工作目录为 `outputs/runs/go2study/raw/`，主实验与补充试验分别写入 `results/` 和 `holdout/`。使用独立空目录复跑。训练阶段会跳过有完整清单和权重的训练，遇到不完整记录则退出。批量评估复用已通过检查的回合表，单次评估要求新目录。重跑前请保留原始目录以免混合不同版本。实验默认写入离线 SwanLab 和 TensorBoard，项目密钥无需上传到 Colab。
 
+## 在 Mac 上回放 M3 轨迹 {#play}
+
+在已经准备好模型和轨迹的项目目录运行 `uv run --extra play python main.py play`。已激活带 `play` 依赖的虚拟环境时，可直接运行 `python main.py play`。macOS 启动器会自动切换到同一环境的 `mjpython`。默认播放侧推测试，20 秒后循环。按空格暂停或继续，鼠标拖动旋转视角，滚轮缩放，关闭窗口结束。
+
+```bash
+python main.py play --scene flat
+python main.py play --scene push --at 5.3
+python main.py play --scene slope --method baseline --seed 42 --sensor drift
+```
+
+`--at` 以秒为单位，从最接近的已存帧暂停开始。默认参数见 `configs/go2_study.yaml` 的 `play`。每种工况只保存首个评估种子 86000 的姿态，间隔 0.1 秒。回放直接加载 MuJoCo 的 `qpos`，按记录时间更新模型。画面中的地面材质、光照、视角是本地展示设置。这里不执行策略推理，重新运行策略请使用 [eval](#single-eval)。
+
+### 新环境准备
+
+本机已有的模型和归档可以直接复用。新环境在仓库根目录执行以下命令，准备 [Unitree 的 Go2 XML 和网格](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/f954f6e28d214153a340e43e475853cbcc16df88/src/assets/robots/unitree_go2)，来源仓库采用 Apache-2.0 许可。
+
+```bash
+uv sync --extra play
+git init .cache/unitree
+git -C .cache/unitree sparse-checkout set src/assets/robots/unitree_go2
+git -C .cache/unitree fetch --depth=1 --filter=blob:none https://github.com/unitreerobotics/unitree_rl_mjlab.git f954f6e28d214153a340e43e475853cbcc16df88
+git -C .cache/unitree checkout --detach FETCH_HEAD
+mkdir -p .cache/unitree_go2
+cp -R .cache/unitree/src/assets/robots/unitree_go2/xmls .cache/unitree_go2/
+cp .cache/unitree/LICENSE .cache/unitree_go2/
+```
+
+从 Drive 的 `MyDrive/go2locomotion/outputs/go2study-m3-20261213-01/main42/` 取回 `episodes.csv`、`level.npz`、`slope.npz`，放入 `outputs/runs/go2study-m3-20261213-01/raw/main42/`。种子 43、44 分别使用 `main43`、`main44`。原始轨迹和模型资产在本地保留，Git 中的 `SHA256SUMS` 用于校验归档。程序按清单核验所选文件并检查回合与关节顺序。
+
 ## M3 六组复核 {#m3}
 
 `train` 运行一次训练。`study train` 按选定的实验协议依次运行多个训练，自动核对先导和续训的清单。单独评估用 `eval`，按训练种子配对评估用 `study batch`。M3 只新增 `reward_only` 的训练，另外五组从原批次导入。旧协议仍是默认值，M3 使用独立的输出目录。

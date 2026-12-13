@@ -8,10 +8,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from go2locomotion.domain.study import Trial
+from go2locomotion.domain.study import COMMANDS, EPISODES, SENSORS, STEPS, Trial
 
 
 def latest_checkpoint(runs_dir: Path, model_dir: Path) -> Path:
@@ -101,6 +103,45 @@ class FileStudyStore:
                 )
             versions.write_text(result.stdout)
 
+    def import_reference(
+        self, trials: tuple[Trial, ...], source: Path, checks: Path
+    ) -> None:
+        """只读复用旧批次。解包时只读出指定的纯文本日志。"""
+        if (
+            source == self.root
+            or source in self.root.parents
+            or self.root in source.parents
+        ):
+            raise ValueError("请使用独立于原始归档的新批次目录")
+        expected = {line[66:]: line[:64] for line in checks.read_text().splitlines()}
+        self.root.mkdir(parents=True, exist_ok=True)
+        for trial in trials:
+            name = trial.name
+            dst = self.root / name
+            dst.mkdir(exist_ok=True)
+            for file in ("run.json", trial.checkpoint):
+                key = f"{name}/{file}"
+                target = dst / file
+                original = target if target.exists() else source / key
+                if self.digest(original) != expected.get(key):
+                    raise ValueError(f"历史文件校验失败 {original}")
+                if not target.exists():
+                    self._copy(original, dst)
+            bundle = source / (name + ".tar.gz")
+            if self.digest(bundle) != expected.get(bundle.name):
+                raise ValueError(f"历史日志包校验失败 {bundle}")
+            log = self.root / (name + ".log")
+            with tarfile.open(bundle) as tar:
+                info = tar.getmember(log.name)
+                if not info.isfile():
+                    raise ValueError(f"归档日志异常 {log}")
+                with tar.extractfile(info) as stream:
+                    data = stream.read()
+            if log.exists() and log.read_bytes() != data:
+                raise FileExistsError(f"已有不同的训练日志 {log}")
+            log.write_bytes(data)
+            print(f"已核对并导入 {name}", flush=True)
+
     def manifest(self, trial: Trial) -> dict | None:
         """读取清单，允许尚未开始的分段。"""
         path = self.root / trial.name / "run.json"
@@ -130,6 +171,33 @@ class FileStudyStore:
         with path.open(newline="") as f:
             return list(csv.DictReader(f))
 
+    def traces(
+        self, label: str, group: tuple[Trial, ...], seed: int
+    ) -> Iterator[tuple[tuple[str, str, str, int], list[list[float]]]]:
+        """复用仿真器的列顺序，每个文件只解压一次。"""
+        import numpy as np
+
+        for file, scenes in (("level", ("flat", "push")), ("slope", ("slope",))):
+            with np.load(
+                self.root / label / (file + ".npz"), allow_pickle=False
+            ) as archive:
+                trace = archive["trace"]
+                if not np.array_equal(
+                    archive["commands"], np.asarray(COMMANDS, dtype=np.float32)
+                ):
+                    raise ValueError(f"{label}/{file} 指令错位")
+            keys = [
+                (trial.name, scene, sensor, seed + i)
+                for trial in group
+                for scene in scenes
+                for sensor in SENSORS
+                for i in range(EPISODES)
+            ]
+            if trace.shape != (STEPS, len(keys), 13):
+                raise ValueError(f"{label}/{file} 轨迹形状不符 {trace.shape}")
+            for col, key in enumerate(keys):
+                yield key, trace[:, col].tolist()
+
     def save(self, folder: str, tables: dict[str, list[dict]]) -> None:
         """在所有校验结束后写出结果。"""
         dest = self.root / folder
@@ -140,21 +208,68 @@ class FileStudyStore:
                 writer.writeheader()
                 writer.writerows(rows)
 
+    @staticmethod
+    def check_archive(destination: Path) -> None:
+        """确认归档指向已挂载的 Google Drive，防止写入临时磁盘。"""
+        if not os.path.ismount(
+            "/content/drive"
+        ) or not destination.resolve().is_relative_to("/content/drive/MyDrive"):
+            raise RuntimeError("请挂载 /content/drive 并选择 MyDrive 内的归档目录")
+        destination.mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def backup_checkpoint(path: Path, destination: Path) -> None:
+        """同步已完成写入的检查点和哈希，保留中断时的恢复依据。"""
+        FileStudyStore.check_archive(destination)
+        store = FileStudyStore(path.parent)
+        target = destination / path.name
+        digest = store.digest(path)
+        if target.exists() and store.digest(target) != digest:
+            raise FileExistsError(f"拒绝覆盖不同的检查点 {target}")
+        if not target.exists():
+            store._copy(path, destination)
+        marker = destination / (path.name + ".sha256")
+        if marker.is_file() and marker.read_text() == digest + "  " + path.name + "\n":
+            return
+        tmp = marker.with_suffix(".partial")
+        tmp.write_text(digest + "  " + path.name + "\n")
+        tmp.replace(marker)
+        # 中途清单与最终清单分开，避免把尚在训练的权重当作完成记录。
+        if (path.parent / "run.json").is_file():
+            store._copy(path.parent / "run.json", destination, name="progress.json")
+        log = path.parent.with_name(path.parent.name + ".log")
+        if log.is_file():
+            store._copy(log, destination, name="progress.log")
+
     def archive(self, label: str, destination: Path) -> None:
-        """校验 Drive 挂载状态，并按文件核对归档。"""
-        if not os.path.ismount("/content/drive"):
-            raise RuntimeError("Drive 未挂载")
+        """校验挂载并归档权重、训练日志或评估轨迹，最后写完成清单。"""
         dest = destination / label
-        dest.mkdir(parents=True, exist_ok=True)
+        self.check_archive(dest)
+        source = self.root / label
+        if (source / "run.json").is_file():
+            for path in sorted(source.glob("model_*.pt")):
+                self.backup_checkpoint(path, dest)
+            bundle = self.root / (label + ".tar.gz")
+            with tarfile.open(bundle, "w:gz") as tar:
+                tar.add(self.root / (label + ".log"), arcname=label + ".log")
+                for p in source.iterdir():
+                    if p.suffix not in (".pt", ".partial"):
+                        tar.add(p, arcname=label + "/" + p.name)
+            self._copy(bundle, destination)
+            self._copy(source / "run.json", dest)
+            return
         log = self.root / (label + ".eval.txt")
-        for path in (self.root / label).iterdir():
-            if path.is_file():
+        for path in source.iterdir():
+            if path.is_file() and path.name != "episodes.csv":
                 self._copy(path, dest)
         if log.is_file():
             self._copy(log, dest)
+        self._copy(source / "episodes.csv", dest)
 
-    def _copy(self, path: Path, dest: Path) -> None:
-        target = dest / path.name
-        shutil.copyfile(path, target)
-        if self.digest(target) != self.digest(path):
+    def _copy(self, path: Path, dest: Path, *, name: str | None = None) -> None:
+        target = dest / (name or path.name)
+        temporary = target.with_name(target.name + ".partial")
+        shutil.copyfile(path, temporary)
+        if self.digest(temporary) != self.digest(path):
             raise OSError(f"归档校验失败 {target}")
+        temporary.replace(target)

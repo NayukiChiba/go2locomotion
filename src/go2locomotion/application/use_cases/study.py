@@ -14,7 +14,14 @@ from go2locomotion.domain.study import (
     StudyPlan,
     Trial,
 )
-from go2locomotion.domain.study_metrics import METRICS, aggregate
+from go2locomotion.domain.study_metrics import (
+    METRICS,
+    aggregate,
+    command_segments,
+    m3_contrasts,
+    score_episode,
+    sustained_recovery,
+)
 
 
 def evaluate_models(
@@ -50,7 +57,9 @@ def _validate_trial(trial: Trial, m: dict, plan: StudyPlan) -> None:
                 f"{trial.name} 清单不匹配 {key}={m.get(key)}，预期 {value}"
             )
     if m.get("progress_weight", 0) != (
-        plan.progress_weight if trial.method in ("progress", "balance") else 0
+        plan.progress_weight
+        if trial.reward_only or trial.method in ("progress", "balance")
+        else 0
     ) or m.get("angular_tracking_factor", 1) != (
         plan.angular_tracking_factor if trial.method == "balance" else 1
     ):
@@ -61,6 +70,26 @@ def _validate_trial(trial: Trial, m: dict, plan: StudyPlan) -> None:
     source = (trial.parent[0], f"model_{trial.parent[1]}.pt") if trial.parent else None
     if resume != source:
         raise ValueError(f"{trial.name} 恢复来源不匹配")
+
+
+def prepare_reference(
+    plan: StudyPlan, store: StudyStore, source: Path, checks: Path
+) -> None:
+    """从已锁定的归档复用 M3 所需的五种方法，并核对预算和训练日志。"""
+    if plan.protocol != "m3":
+        raise ValueError("历史权重导入只适用于 M3")
+    trials = tuple(
+        trial for _, group in plan.groups() for trial in group if not trial.reward_only
+    )
+    store.import_reference(trials, source, checks)
+    for trial in trials:
+        manifest = store.manifest(trial)
+        if not manifest:
+            raise FileNotFoundError(trial.name)
+        _validate_trial(trial, manifest, plan)
+        _append_history(
+            store, trial, manifest, store.digest(store.checkpoint(trial)), [], []
+        )
 
 
 def _paired_rows(rows: list[dict], models: dict, seed: int) -> list[dict]:
@@ -97,7 +126,9 @@ def _paired_rows(rows: list[dict], models: dict, seed: int) -> list[dict]:
     return records
 
 
-def _train(plan: StudyPlan, services: StudyServices, balance: bool) -> None:
+def _train(
+    plan: StudyPlan, services: StudyServices, balance: bool, archive: Path | None
+) -> None:
     store = services.store
     store.prepare()
     for trial in plan.training(balance):
@@ -109,6 +140,8 @@ def _train(plan: StudyPlan, services: StudyServices, balance: bool) -> None:
             raise RuntimeError(f"{trial.name} 没有生成训练清单")
         _validate_trial(trial, manifest, plan)
         store.checkpoint(trial)
+        if archive:
+            store.archive(trial.name, archive)
 
 
 def _append_history(
@@ -143,6 +176,54 @@ def _append_history(
     )
 
 
+def _verify(plan: StudyPlan, store: StudyStore, holdout: bool) -> None:
+    """用原始轨迹复算已有指标，记录指令分段误差和恢复超时。"""
+    seed = plan.holdout_seed if holdout else plan.evaluation_seed
+    segments, recoveries = [], []
+    for label, group in plan.groups(holdout):
+        models = {t.name: (t, store.digest(store.checkpoint(t))) for t in group}
+        records = _paired_rows(store.episodes(label) or [], models, seed)
+        index = {
+            (r["run"], r["scene"], r["sensor"], int(r["eval_seed"])): r for r in records
+        }
+        for key, trace in store.traces(label, group, seed):
+            if key not in index:
+                raise ValueError(f"未知或重复轨迹 {key}")
+            row = index.pop(key)
+            for metric, value in score_episode(trace, row["scene"]).items():
+                saved = row[metric]
+                if isinstance(value, str):
+                    same = saved == value
+                else:
+                    same = math.isclose(value, float(saved), abs_tol=5e-7, rel_tol=1e-6)
+                if not same:
+                    raise ValueError(
+                        f"{key} 轨迹与记录不符 {metric}: {value} / {saved}"
+                    )
+            identity = {
+                k: row[k]
+                for k in ("method", "run", "seed", "scene", "sensor", "eval_seed")
+            }
+            segments.extend({**identity, **part} for part in command_segments(trace))
+            if row["scene"] == "push":
+                recoveries.append(
+                    dict(
+                        **identity,
+                        completed=row["completed"],
+                        recovery=row["recovery"],
+                        recovery_s=row["recovery_s"],
+                        first_sustained_s=sustained_recovery(trace),
+                    )
+                )
+        if index:
+            raise ValueError(f"缺少 {len(index)} 条仿真轨迹")
+    store.save(
+        "holdout" if holdout else "results",
+        dict(segments=segments, recoveries=recoveries),
+    )
+    print(f"轨迹复核完成，{len(segments)} 个指令段，{len(recoveries)} 个侧推回合")
+
+
 def _compare(
     plan: StudyPlan,
     services: StudyServices,
@@ -157,6 +238,7 @@ def _compare(
     store = services.store
     seed = plan.holdout_seed if holdout else plan.evaluation_seed
     records, history, runs = [], [], []
+    reference = None
     for label, group in plan.groups(holdout):
         models = {}
         paths = []
@@ -168,12 +250,28 @@ def _compare(
             if manifest is None:
                 raise FileNotFoundError(f"缺少训练清单 {trial.name}")
             _validate_trial(trial, manifest, plan)
+            if plan.protocol == "m3":
+                fingerprint = (
+                    manifest["task"],
+                    manifest["packages"],
+                    manifest["unitree_source"]["vcs_info"]["commit_id"],
+                    manifest["steps_per_env"],
+                )
+                if reference is None:
+                    reference = fingerprint
+                if (
+                    fingerprint != reference
+                    or manifest["save_interval"] != plan.save_interval
+                ):
+                    raise ValueError(f"{trial.name} 与首个基线的训练环境或协议不一致")
             path = store.checkpoint(trial)
             digest = store.digest(path)
             paths.append(path)
             models[trial.name] = (trial, digest)
             if summarize:
                 _append_history(services.store, trial, manifest, digest, runs, history)
+        if len({digest for _, digest in models.values()}) != len(models):
+            raise ValueError(f"{label} 存在重复权重")
         rows = store.episodes(label)
         if rows is None and simulate:
             evaluate_models(tuple(paths), root / label, seed, services.evaluate)
@@ -186,7 +284,9 @@ def _compare(
     if summarize:
         if len({r["sha256"] for r in runs}) != len(runs):
             raise ValueError("不同训练重复使用同一权重")
-        by_seed, summary, paired = aggregate(records, plan.seeds, holdout)
+        by_seed, summary, paired = aggregate(
+            records, plan.seeds, holdout, protocol=plan.protocol
+        )
         tables = dict(
             episodes=records,
             training=history,
@@ -194,6 +294,8 @@ def _compare(
             summary=summary,
             paired=paired,
         )
+        if plan.protocol == "m3":
+            tables["effects"] = m3_contrasts(by_seed, plan.seeds)
         if not holdout:
             tables["runs"] = runs
         store.save("holdout" if holdout else "results", tables)
@@ -224,6 +326,10 @@ def run_study(
         folder: 回放分组名。
         video: 是否同时输出视频。
     """
+    if plan.protocol == "m3" and (stage in ("balance", "holdout", "run") or holdout):
+        raise ValueError(
+            "M3 请使用 prepare、train、batch、summarize、verify、figures 或 replay"
+        )
     if stage == "run":
         for step in (
             "audit",
@@ -240,7 +346,7 @@ def run_study(
     elif stage == "audit":
         services.audit()
     elif stage in ("train", "balance"):
-        _train(plan, services, stage == "balance")
+        _train(plan, services, stage == "balance", archive)
     elif stage in ("batch", "holdout", "summarize"):
         _compare(
             plan,
@@ -252,6 +358,8 @@ def run_study(
             wait=wait,
             archive=archive,
         )
+    elif stage == "verify":
+        _verify(plan, services.store, holdout)
     elif stage == "figures":
         services.figures(plan)
     elif stage == "replay":

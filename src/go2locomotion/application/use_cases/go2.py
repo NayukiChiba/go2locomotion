@@ -45,6 +45,7 @@ def train_go2(run: TrainingRun, train: TrainingBackend) -> dict[str, object]:
     """
     request = TrainingRun(
         plan=run.plan,
+        checkpoint_backup=run.checkpoint_backup,
         device=run.device,
         output=run.output.expanduser().resolve(),
         resume=run.resume.expanduser().resolve() if run.resume is not None else None,

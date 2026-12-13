@@ -5,9 +5,11 @@ import statistics as st
 from itertools import product
 
 from .study import (
+    COMMANDS,
     DT,
     EPISODES,
     HOLDOUT,
+    M3_METHODS,
     METHODS,
     PUSH_STEP,
     SCENES,
@@ -34,20 +36,35 @@ PAIRS = (
     ("drift", "fixed"),
     ("progress", "drift"),
     ("progress", "baseline"),
-    ("smooth0.5", "smooth1.0"),
 )
+LEGACY_PAIRS = (*PAIRS, ("smooth0.5", "smooth1.0"))
 
 
 def aggregate(
-    records: list[dict], seeds: tuple[int, ...], holdout: bool = False
+    records: list[dict],
+    seeds: tuple[int, ...],
+    holdout: bool = False,
+    *,
+    protocol: str = "legacy",
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """先按训练种子求均值，再求种子间样本方差与配对差值。"""
     modes = HOLDOUT if holdout else (*METHODS, *SMOOTH)
     pairs = (
         (("balance", "progress"), ("balance", "baseline"), ("progress", "baseline"))
         if holdout
-        else PAIRS
+        else LEGACY_PAIRS
     )
+    if protocol == "m3":
+        if holdout:
+            raise ValueError("M3 无独立 holdout 分组")
+        modes = M3_METHODS
+        pairs = (
+            *PAIRS,
+            ("reward_only", "baseline"),
+            ("progress", "reward_only"),
+            ("balance", "progress"),
+            ("balance", "baseline"),
+        )
     stats = {}
     by_seed, summary, deltas = [], [], []
     for scene, sensor in product(SCENES, SENSORS):
@@ -103,6 +120,104 @@ def aggregate(
     return by_seed, summary, deltas
 
 
+def m3_contrasts(rows: list[dict], seeds: tuple[int, ...]) -> list[dict]:
+    """先在同一个训练种子内做差，再报告交互作用与测试漂移的影响。"""
+    lookup = {(r["scene"], r["sensor"], r["method"], r["seed"]): r for r in rows}
+    effects = []
+    # drift 既是训练方法又是测试条件，用独立字段区分。
+    comparisons = [
+        (
+            "interaction",
+            sensor,
+            "",
+            (
+                (sensor, "progress", 1),
+                (sensor, "drift", -1),
+                (sensor, "reward_only", -1),
+                (sensor, "baseline", 1),
+            ),
+        )
+        for sensor in SENSORS
+    ] + [
+        ("drift-clean", "", method, (("drift", method, 1), ("clean", method, -1)))
+        for method in M3_METHODS
+    ]
+    for scene, metric in product(SCENES, METRICS):
+        for name, sensor, method, terms in comparisons:
+            diff = {}
+            for seed in seeds:
+                values = [(lookup[scene, s, m, seed][metric], w) for s, m, w in terms]
+                if all(v != "" for v, _ in values):
+                    diff[f"d{seed}"] = sum(w * v for v, w in values)
+            if diff:
+                effects.append(
+                    dict(
+                        scene=scene,
+                        contrast=name,
+                        sensor=sensor,
+                        method=method,
+                        metric=metric,
+                        mean=st.mean(diff.values()),
+                        variance=st.variance(diff.values()) if len(diff) > 1 else "",
+                        **{f"d{s}": diff.get(f"d{s}", "") for s in seeds},
+                    )
+                )
+    return effects
+
+
+def command_segments(trace: list[list[float]]) -> list[dict]:
+    """按五段指令分析超调和转向误差，首尾窗口不足一秒时留空。"""
+    width = STEPS // len(COMMANDS)
+    second = round(1 / DT)
+    end = next((i + 1 for i, row in enumerate(trace) if row[7]), len(trace))
+    result = []
+    for i, (vx, _, yaw) in enumerate(COMMANDS):
+        block = trace[i * width : min((i + 1) * width, end)]
+        errors = [r[4] - vx for r in block]
+        result.append(
+            dict(
+                segment=i + 1,
+                start_s=i * width * DT,
+                target_vx=vx,
+                target_yaw=yaw,
+                steps=len(block),
+                first_second_mae=st.fmean(map(abs, errors[:second]))
+                if len(block) >= second
+                else "",
+                last_second_bias=st.fmean(errors[-second:])
+                if len(block) == width
+                else "",
+                overshoot=max(0, max(errors)) if errors else "",
+                xy_rmse=math.sqrt(st.fmean(r[0] for r in block)) if block else "",
+                yaw_rmse=math.sqrt(st.fmean(r[1] for r in block)) if block else "",
+                tilt_rms_deg=math.sqrt(st.fmean(r[2] ** 2 for r in block))
+                if block
+                else "",
+                action_delta=st.fmean(r[3] for r in block) if block else "",
+                diagonal_support=st.fmean(
+                    r[9:13] in ([1, 0, 0, 1], [0, 1, 1, 0]) for r in block
+                )
+                if block
+                else "",
+            )
+        )
+    return result
+
+
+def sustained_recovery(trace: list[list[float]]) -> float | str:
+    """返回侧推到首次连续达标半秒的耗时，允许分析超过三秒的回合。"""
+    streak = 0
+    if any(row[7] for row in trace[:PUSH_STEP]):
+        return ""
+    for step, row in enumerate(trace[PUSH_STEP:], 1):
+        if row[7]:
+            break
+        streak = streak + 1 if abs(row[5]) < 0.15 and row[2] < 8 else 0
+        if streak == 25:
+            return step * DT
+    return ""
+
+
 def score_episode(trace: list[list[float]], scene: str) -> dict:
     """计算首个回合的指标，保留终止步并排除自动重置后的所有帧。"""
     if not trace:
@@ -134,11 +249,7 @@ def score_episode(trace: list[list[float]], scene: str) -> dict:
     )
     if scene == "push":
         result["recovery"] = 0
-        streak = 0
-        # 三秒窗口内连续半秒平衡，恢复时间包括确认窗口。
-        for step, row in enumerate(data[PUSH_STEP : PUSH_STEP + 150], 1):
-            streak = streak + 1 if abs(row[5]) < 0.15 and row[2] < 8 else 0
-            if streak == 25 and not failed:
-                result.update(recovery=1, recovery_s=step * DT)
-                break
+        recovery_s = sustained_recovery(data)
+        if recovery_s != "" and recovery_s <= 3 and not failed:
+            result.update(recovery=1, recovery_s=recovery_s)
     return result

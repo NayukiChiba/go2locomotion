@@ -17,6 +17,7 @@ class TrainingRun:
         output: 本分段新建的产物目录。
         resume: 上一分段检查点，新训练时为空。
         model_output: 可选的独立检查点目录。
+        checkpoint_backup: 每次保存时同步写入的持久化目录。
     """
 
     plan: TrainingPlan
@@ -24,6 +25,7 @@ class TrainingRun:
     output: Path
     resume: Path | None
     model_output: Path | None = None
+    checkpoint_backup: Path | None = None
 
 
 type SimulationBackend = Callable[

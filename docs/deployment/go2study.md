@@ -11,12 +11,56 @@ uv --no-config pip install --python /content/env/bin/python --torch-backend cu12
   'unitree-rl-mjlab @ git+https://github.com/unitreerobotics/unitree_rl_mjlab.git@f954f6e28d214153a340e43e475853cbcc16df88' \
   mjlab==1.6.0 torch==2.9.1 rsl-rl-lib==5.4.2 mujoco==3.11.0 \
   mujoco-warp==3.11.0 warp-lang==1.19.0 matplotlib==3.11.2 swanlab==0.10.7
-python main.py study run
 ```
 
-入口依次运行传感器审计、训练、评估、统计、绘图和回放。默认工作目录为 `outputs/runs/go2study/raw/`，主实验与补充试验分别写入 `results/` 和 `holdout/`。使用独立空目录复跑。训练阶段会跳过有完整清单和权重的训练，遇到不完整记录则退出。批量评估复用已通过检查的回合表，单次评估要求新目录。重跑前请保留原始目录以免混合不同版本。实验默认写入离线 SwanLab 和 TensorBoard，项目密钥无需上传到 Colab。
+要复现 12 月 12 日的旧批次，运行 `python main.py study run`，依次执行传感器审计、训练、评估、统计、绘图和回放。默认工作目录为 `outputs/runs/go2study/raw/`，主实验与补充试验分别写入 `results/` 和 `holdout/`。使用独立空目录复跑。训练阶段会跳过有完整清单和权重的训练，遇到不完整记录则退出。批量评估复用已通过检查的回合表，单次评估要求新目录。重跑前请保留原始目录以免混合不同版本。实验默认写入离线 SwanLab 和 TensorBoard，项目密钥无需上传到 Colab。
 
-## 运行入口
+## M3 六组复核 {#m3}
+
+`train` 运行一次训练。`study train` 按选定的实验协议依次运行多个训练，自动核对先导和续训的清单。单独评估用 `eval`，按训练种子配对评估用 `study batch`。M3 只新增 `reward_only` 的训练，另外五组从原批次导入。旧协议仍是默认值，M3 使用独立的输出目录。
+
+下例使用已挂载 Google Drive 的免费 Colab GPU。在同一 Bash 终端设置一次变量。归档目录必须是新批次，首次运行前确认历史数据在 `$base` 下。也可以将环境变量换为每条 study 命令的 `--protocol m3`。
+
+```bash
+export WHU_GO2_STUDY_PROTOCOL=m3 MUJOCO_GL=egl WHU_SWANLAB_WORKSPACE=local
+base=/content/drive/MyDrive/go2locomotion/outputs
+archive="$base/go2study-m3-$(date +%Y%m%d-%H%M%S)"
+root=outputs/runs/go2study-m3/raw
+python main.py study prepare --reference "$base/go2study-20261212-121328"
+python main.py study train --archive "$archive"
+```
+
+`prepare` 用仓库内原批次的 `SHA256SUMS` 校验 15 份终点、清单和日志包，并提取日志。已有本地原始数据时可省略 `--reference`。训练固定为 64 个环境的 6 轮先导与 4 轮续训，以及 512 个环境的三次 500 轮训练。Drive 每份模型旁保存 `.sha256`。中途记录为 `progress.json`、`progress.log`，最终清单为 `run.json`，日志包为批次下的 `<运行名>.tar.gz`。如需更改本地批次目录，每条 study 命令都传同一个 `--study "$root"`，同步修改下例中的路径。
+
+确认准备和训练都成功后，用开发序列检查六种模型加载。每次 `eval` 的输出目录须为空且尚未创建。随后执行正式评估和复核。
+
+```bash
+python main.py eval "$root"/{baseline,fixed,drift,reward_only,progress,balance}42/model_499.pt --seed 76000 --output "$root/dev42"
+python main.py study batch --archive "$archive"
+python main.py study summarize
+python main.py study verify
+python main.py study figures
+python main.py study replay
+```
+
+- `batch` 为 42、43、44 分别写入 `main42`、`main43`、`main44`。每组 360 个回合，评估种子为 86000–86009。开发序列只用于检查，单独保存在 `dev42`。
+- `summarize` 逐项核对训练参数、来源、文件哈希和回合矩阵，生成 `results/` 下的运行索引、学习曲线数据、逐种子表和配对差值。`effects.csv` 保存奖励与训练漂移的交互作用，以及各策略测试时附加漂移产生的变化。
+- `verify` 使用 NumPy 读取原始轨迹，复算全部回合并输出 `segments.csv` 和 `recoveries.csv`。恢复超时的样本仅在 `first_sustained_s` 中保留实际耗时。`figures` 还需要 Matplotlib。`replay` 在 GPU 环境重建关键帧。离开运行时前将 `results/`、`dev42/`、版本和源码记录另存并校验，训练和评估的 `--archive` 仅覆盖各自阶段。
+- 旧协议复算可用 `--protocol legacy`，也可执行 `unset WHU_GO2_STUDY_PROTOCOL`。在旧批次副本上执行 `study verify --holdout` 再运行 `study figures`，可重建历史侧推超时图。
+
+### 中断恢复
+
+检查 Drive 的模型文件与同名校验记录。以种子 42 最后完整的 `model_250.pt` 为例，零基编号 250 表示已完成 251 轮，余下 249 轮。恢复到新目录，保留原始分段和父模型。未通过校验的检查点不可用。
+
+```bash
+( cd "$archive/reward_only42" && sha256sum -c model_250.pt.sha256 ) &&
+python main.py train --experiment go2_reward_only --seed 42 --iterations 249 \
+  --resume "$archive/reward_only42/model_250.pt" --swanlab-mode offline
+```
+
+独立续训会保留父模型关系。正式协议要求从头训练的完整清单，无法直接用续训片段代替完整种子。中断后重跑正式对照时使用新的本地和 Drive 目录，复用已核对的完整种子，单独补跑中断的种子。
+
+## 旧批次运行入口
 
 旧版归档中的独立脚本已迁入 `src/go2locomotion/`。当前版本都从仓库根目录启动。下表中的阶段可以独立运行，也可由 `python main.py study run` 串行执行。
 
@@ -31,7 +75,7 @@ python main.py study run
 | `python main.py study figures` | 用 NumPy、Matplotlib 和已归档的逐步轨迹绘图 |
 | `python main.py study replay --video` | 用 MuJoCo 渲染关键帧与视频。补充实验加 `--holdout`，可用 `--folder holdout/43` 选择种子 |
 
-用 `--study <目录>` 覆盖 `configs/paths.yaml` 中的 `study_dir`。批量评估和补充评估可传 `--wait` 等待训练完成，传 `--archive <目录>` 将各组评估文件复制到已挂载的 Drive 并校验。训练、日志和权重需另行归档。`study run` 本身不上传文件，不会自动配置 Drive 或同步 SwanLab。选择全新目录，归档成功后再清理原始数据。
+用 `--study <目录>` 覆盖 `configs/paths.yaml` 中的 `study_dir`。批量评估和补充评估可传 `--wait` 等待训练完成，传 `--archive <目录>` 将各组评估文件复制到已挂载的 Drive 并校验。训练阶段也可用 `--archive` 备份检查点和日志。`study run` 本身不上传文件，不会自动配置 Drive 或同步 SwanLab。选择全新目录，归档成功后再清理原始数据。
 
 训练预算和正式种子取自 `configs/experiments/go2_baseline_formal.yaml`。评估种子、先导规模、断点编号与轮询间隔在 `configs/go2_study.yaml`。例如 `WHU_GO2_STUDY_POLL_SECONDS` 可覆盖等待秒数。单独评估的 `--seed` 优先。套件按固定的 50 Hz、20 秒、三种子和十回合协议检查旧数据。实验配置改变时应新建批次，避免混合旧记录。
 

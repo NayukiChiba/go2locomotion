@@ -92,7 +92,7 @@ PPO 沿用上游 Actor 和 Critic 的三层网络（512、256、128），启用�
 在[已配置的训练环境](../../deployment/go2study.md)中，以下命令分别训练一个正式基线种子和评估最近完成的标准训练。只执行第一条即可训练。正式三种子实验需分别选用 42、43、44，默认种子为 42。直接运行 `python main.py train` 且 `default_experiment` 为空时，仅使用模块默认的 10 次更新。
 
 ```bash
-python main.py train --experiment go2_baseline_formal
+python main.py train baseline
 python main.py eval
 ```
 

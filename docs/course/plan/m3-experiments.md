@@ -48,7 +48,7 @@
 
 ![侧推超时样本的横向速度和倾角，红线是三秒截止时间](../../../outputs/figures/go2study-m3-20261213-01/results/recovery.png)
 
-**入口约定。** 日常训练和评估仍各用一条命令 `python main.py train`、`python main.py eval`。下文的带参示例用于复核单组设置。批量实验在 `configs/go2_study.yaml` 中保留默认的 `legacy` 协议。设置 `WHU_GO2_STUDY_PROTOCOL=m3` 或显式传入 `--protocol m3`，再用 [M3 分阶段命令](../../deployment/go2study.md#m3) 运行。
+**运行入口** 参见[六组消融操作说明](../../deployment/go2study.md#ablation)。基线和改进策略分别使用 `python main.py train baseline` 与 `python main.py train improved`，配对评估使用 `python main.py eval baseline improved`。
 
 **执行顺序。** 第 1–3 节和第 5 节记录本轮的实验设计。第 4 节记录由独立验证决定是否继续的在线辨识实验。第 6 节记录复算入口及剩余交付项。
 
@@ -71,7 +71,7 @@
 
 已有 `progress` 同时使用时变零偏和速度奖励。新增组 `reward_only` 使用 `configs/experiments/go2_reward_only.yaml`，训练观测为 `baseline`，保留与 `progress` 相同的速度奖励权重 4。单次训练用 `python main.py train --experiment go2_reward_only`。
 
-在[训练环境](../../deployment/colab/robot-training.md#experiment-configs)中，`python main.py study train --protocol m3` 会依次运行先导、断点恢复和三次正式训练。传入 `--archive` 可在运行时同步权重。先导和恢复各自保存清单，不进入正式评估。
+在[训练环境](../../deployment/colab/robot-training.md#experiment-configs)中，`python main.py ablation train` 在导入旧终点后会依次运行先导、断点恢复和三次正式训练。传入 `--archive` 可在运行时同步权重。先导和恢复各自保存清单，不进入正式评估。
 
 1. **先导检查。** 检查 `run.json` 中的 `mode=baseline`、`progress_weight=4`、`angular_tracking_factor=1`、`action_rate_factor=1`。确认动作、观测、奖励和损失均为有限值。用同一配置从 `model_5.pt` 再训练 4 轮，核对累计步数从 9,216 到 15,360，终点为 `model_9.pt`。单独保存先导记录。
 2. **正式训练。** 每个种子从头训练，512 个环境每轮各采 24 步，共 500 轮。第 300 轮对应的门槛后随重置扩展速度指令，每 50 轮保存一次。每个种子 6,144,000 步，统一取 `model_499.pt`，不按回报挑选检查点。
@@ -139,7 +139,7 @@
 - 三档实际接触摩擦均与配置一致。初次诊断未对齐足速和接触掩码的左右足顺序。按原始站点 FR、FL、RR、RL 转成 FL、FR、RL、RR 后重新统计，接触期足速为 0.0936、0.0828、0.0978 m/s，不呈单调趋势。修正只涉及滑移统计，不改变原始输入、监督标签或继续条件。Drive 保留初始 `gate.json`，校正后使用 `gate-checked.json`，本地与提交包使用校正后的 `gate.json`。
 - 在 256,770 个独立验证窗口上，均值基准 MAE 为 0.3333，单帧分别为 0.1564、0.1560、0.1562，历史分别为 0.0336、0.0340、0.0335。三组均通过门槛。每个窗口的连续观测来自同一回合，前 49 帧用训练均值预热。
 - 种子 103 先导 6 轮并恢复 4 轮，累计 15,360 步。三份正式训练各 6,144,000 步。策略更新会改变观测分布，离线误差不能用来推断新策略的控制收益。训练过程中 CLI 短暂断连，远端进程持续运行，未据此补跑或挑选种子。
-- 从项目根目录使用 `python main.py study collect`、`python main.py study identify`、`python main.py study train --protocol adaptive`、`python main.py study batch --protocol adaptive`。公开索引在 `outputs/runs/identification/`，原始数据与 SwanLab 离线包在 Drive 的 `go2locomotion/outputs/m34-20261213`。使用 `python main.py verify` 从课程包复核。
+- 从项目根目录使用 `python main.py adaptive collect`、`python main.py adaptive identify`、`python main.py adaptive train`、`python main.py adaptive eval`。公开索引在 `outputs/runs/identification/`，原始数据与 SwanLab 离线包在 Drive 的 `go2locomotion/outputs/m34-20261213`。使用 `python main.py verify` 从课程包复核。
 
 ### 闭环结果与选择
 
@@ -205,7 +205,7 @@
 python main.py eval "$baseline" "$fixed" "$drift" "$reward_only" "$progress" "$balance" --seed 86000
 ```
 
-4. **批处理。** `study prepare --protocol m3` 导入旧终点，`study batch --protocol m3` 评估三个种子。随后用同一协议执行 `summarize`、`verify`、`figures` 和 `replay`。领域层确定方法顺序和评分，应用层校验实验矩阵，基础设施层读写文件和渲染，API 组装配置。旧批次仍可按原协议复算。
+4. **批处理。** `ablation prepare` 导入旧终点，`ablation eval` 评估三个种子。随后用同一协议执行 `summarize`、`verify`、`figures` 和 `replay`。领域层确定方法顺序和评分，应用层校验实验矩阵，基础设施层读写文件和渲染，API 组装配置。旧批次仍可按原协议复算。
 5. **核对输出。** 每个种子预期 360 条 `episodes.csv` 记录，并有 `level.npz`、`slope.npz`。对照模型索引补充方法名，按方法、训练种子、场景、噪声、评估种子检查唯一性。对齐权重哈希、指令和有效步数。发现重复、缺失、非有限值或错误权重时，定位并补测受影响的完整配对组，记录原因。
 
 ### 统计方法
@@ -237,13 +237,12 @@ python main.py eval "$baseline" "$fixed" "$drift" "$reward_only" "$progress" "$b
 - 以 `289d8f22ce58dd31121d19df2aaefa11b9450dc4` 为起点。实际运行包含工作树修改。Drive 中 `m3-train.tgz`、`m3-compare.tgz`、`m3-report.tgz` 按部署顺序保留源码与配置，分别用于启动训练、导入对照、完成复核和制图。三份的 PPO、环境、奖励和训练 YAML 相同。最后一份对应本次评估代码。`revision.txt` 仅记录起始提交。
 - Drive 目录为 `MyDrive/go2locomotion/outputs/go2study-m3-20261213-01/`。共 134 项校验记录，其中 36 份权重含先导 2 份、续训 1 份、三次正式训练 33 份。15 个复用终点留在原批次 `go2study-20261212-121328`，按该批次哈希导入。六组模型使用相同的 Unitree 提交、mjlab、PyTorch、RSL-RL 和 MuJoCo 版本。
 - 仓库 `outputs/runs/go2study-m3-20261213-01/` 下的 `SHA256SUMS` 对应 Drive，`swanlab.csv` 记录新增的五个分段。图表目录为 `outputs/figures/go2study-m3-20261213-01/results/`。`runs.csv` 对应 18 个终点，`training.csv` 有 9,000 轮，`per_seed.csv` 包含 108 个组合。`paired.csv` 保存逐种子差值，`effects.csv` 保存交互和测试漂移的影响。
-- 本地已用新旧原始数据重算并与云端核对。[按部署指南](../../deployment/go2study.md#m3) 准备好历史权重，确保新批次的 `raw/` 有新增运行的日志、清单、终点及三个 `main*` 轨迹目录。仅有 Git 小表时，运行 `uv run pytest -q tests/test_m3.py tests/test_study_archive.py` 复算统计。
+- 本地已用新旧原始数据重算并与云端核对。[按部署指南](../../deployment/go2study.md#ablation) 准备好历史权重，确保新批次的 `raw/` 有新增运行的日志、清单、终点及三个 `main*` 轨迹目录。仅有 Git 小表时，运行 `uv run pytest -q tests/test_ablation.py tests/test_study_archive.py` 复算统计。
 
 ```bash
-root=outputs/runs/go2study-m3-20261213-01/raw
-python main.py study summarize --protocol m3 --study "$root"
-python main.py study verify --protocol m3 --study "$root"
-python main.py study figures --protocol m3 --study "$root"
+python main.py ablation summarize
+python main.py ablation verify
+python main.py ablation figures
 ```
 
 ### 交付检查

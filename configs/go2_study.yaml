@@ -13,3 +13,10 @@ resume_iterations: 4
 branch_checkpoint: 250
 branch_iterations: 50
 poll_seconds: 30
+# play 默认播放主方案在侧推场景中的首条漂移轨迹。
+play:
+  batch: go2study-m3-20261213-01
+  method: progress
+  seed: 42
+  scene: push
+  sensor: drift

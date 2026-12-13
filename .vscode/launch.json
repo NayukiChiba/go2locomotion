@@ -2,6 +2,16 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Go2 可视化 (play)",
+      "type": "debugpy",
+      "request": "launch",
+      "noDebug": true,
+      "program": "${workspaceFolder}/main.py",
+      "cwd": "${workspaceFolder}",
+      "args": ["play"],
+      "console": "integratedTerminal"
+    },
+    {
       "name": "Go2 训练 (train)",
       "type": "debugpy",
       "request": "launch",

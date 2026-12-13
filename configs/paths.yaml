@@ -8,3 +8,4 @@ runs_dir: outputs/runs
 figures_dir: outputs/figures
 model_dir: outputs/model
 colab_output_dir: /content/outputs
+go2_xml: .cache/unitree_go2/xmls/go2.xml

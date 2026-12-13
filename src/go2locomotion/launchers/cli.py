@@ -1,14 +1,19 @@
 """注册程序子命令并将参数交给应用接口。"""
 
 import argparse
+import os
+import sys
+from pathlib import Path
 
 from go2locomotion.api import (
     run_go2_baseline,
     run_go2_evaluation,
+    run_go2_play,
     run_go2_study,
     run_go2_training,
 )
 from go2locomotion.launchers.args.go2 import configure_go2
+from go2locomotion.launchers.args.play import configure_play
 from go2locomotion.launchers.args.study import configure_evaluation, configure_study
 from go2locomotion.launchers.args.train import configure_train
 
@@ -23,6 +28,9 @@ def run_cli() -> None:
     train = commands.add_parser("train", help="训练或恢复 Go2 PPO")
     configure_train(train)
     train.set_defaults(handler=run_go2_training)
+    play = commands.add_parser("play", help="在 MuJoCo 窗口回放已记录的 M3 轨迹")
+    configure_play(play)
+    play.set_defaults(handler=run_go2_play)
     study = commands.add_parser("study", help="运行或复核 Go2 对照实验")
     configure_study(study)
     study.set_defaults(handler=run_go2_study)
@@ -38,11 +46,26 @@ def run_cli() -> None:
         return
 
     try:
-        options = vars(args)
+        if (
+            args.command == "play"
+            and sys.platform == "darwin"
+            and not os.environ.get("MJPYTHON_BIN")
+        ):
+            # macOS 的原生查看器需要在主线程运行，保留当前虚拟环境和参数。
+            launcher = Path(sys.executable).with_name("mjpython")
+            if not launcher.is_file():
+                raise RuntimeError("请先运行 uv sync --extra play")
+            os.execv(str(launcher), [str(launcher), *sys.argv])
+        options = vars(args).copy()
         handler = options.pop("handler")
         options.pop("command")
         handler(**options)
+    except KeyboardInterrupt:
+        if args.command != "play":
+            raise
     except ImportError as exc:
+        if args.command == "play":
+            parser.exit(1, f"回放缺少依赖 {exc}，请运行 uv sync --extra play\n")
         parser.exit(
             1,
             f"Go2 仿真环境缺少依赖：{exc}。请查看 docs/deployment/colab/robot-training.md\n",

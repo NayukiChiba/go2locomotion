@@ -20,3 +20,17 @@ play:
   seed: 42
   scene: push
   sensor: drift
+identification:
+  policies: [42, 43, 44]
+  friction: [0.4, 0.9, 1.4]
+  fit: [104, 105, 106]
+  validation: [107, 108, 109]
+  history: 50
+  learning_rate: 0.001
+  batch_size: 256
+  epochs: 50
+  patience: 5
+  seed: 103
+  friction_test: 87000
+  scene_test: 88000
+  stride: 5

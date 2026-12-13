@@ -199,6 +199,37 @@ def run_go2_study(
         folder: 回放的分组名。
         video: 是否同时生成视频。
     """
+    if stage in ("collect", "identify") or protocol == "adaptive":
+        from go2locomotion.infrastructure.study.adaptive_files import AdaptiveFiles
+
+        root = (study or paths.runs_dir / "identification").resolve()
+        if (root / "freeze.json").exists():
+            raise ValueError("实验已冻结，请用 --study 指定新目录")
+        if archive:
+            archive = archive.expanduser().resolve()
+            if archive.is_relative_to(root) or root.is_relative_to(archive):
+                raise ValueError("归档目录和实验目录不得重叠")
+        source = paths.runs_dir / config.play.batch / "raw"
+        if stage == "collect":
+            from go2locomotion.infrastructure.study.collection import gather
+
+            return gather(root, source, config.identification)
+        if stage == "identify":
+            from go2locomotion.infrastructure.study.identification import identify
+
+            return identify(root, config.identification)
+        if stage == "train":
+            from go2locomotion.application.use_cases.adaptation import train_adaptive
+
+            return train_adaptive(
+                root, archive, config, _adaptive_worker, AdaptiveFiles()
+            )
+        if stage == "batch":
+            from go2locomotion.infrastructure.study.comparison import compare
+
+            AdaptiveFiles().approved(root)
+            return compare(root, source, config.identification)
+        raise ValueError("该阶段不适用于 adaptive")
     plan = _plan(protocol)
     default_root = (
         paths.runs_dir / "go2study-m3" / "raw"
@@ -256,3 +287,20 @@ def run_go2_study(
         folder=folder,
         video=video,
     )
+
+
+def _adaptive_worker(output, seed, envs, iters, resume, estimator, backup):
+    task = partial(
+        run_go2_training,
+        experiment="go2_balance",
+        output=output,
+        model_output=output,
+        num_envs=envs,
+        iterations=iters,
+        seed=seed,
+        resume=resume,
+        estimator=estimator,
+        checkpoint_backup=backup,
+        swanlab_mode="offline",
+    )
+    run_worker(task, output.with_suffix(".log"))

@@ -1,5 +1,6 @@
 """用 Unitree Go2 配置和 mjlab PPO 运行单段训练，保留可续训检查点。"""
 
+import hashlib
 import importlib
 import json
 import sys
@@ -38,6 +39,7 @@ class CheckpointRunner(MjlabOnPolicyRunner):
     swanlab_run_id: str | None = None
     model_output: Path | None = None
     backup: Path | None = None
+    adaptation: dict | None = None
 
     def save(self, path: str, infos: dict | None = None) -> None:
         """以原子替换保存上游模型、优化器和课程进度。"""
@@ -47,6 +49,8 @@ class CheckpointRunner(MjlabOnPolicyRunner):
         if self.model_output is not None:
             target = self.model_output / target.name
         temporary = target.with_name(target.name + ".partial")
+        if self.adaptation is not None:
+            infos = {**(infos or {}), "adaptation": self.adaptation}
         super().save(str(temporary), infos)
         temporary.replace(target)
         if self.backup:
@@ -60,12 +64,13 @@ def _write_manifest(output: Path, manifest: dict) -> None:
 
 
 def train_mjlab_go2(
-    run: TrainingRun, *, tracking: SwanLabTracking
+    run: TrainingRun, *, tracking: SwanLabTracking, estimator: Path | None = None
 ) -> dict[str, object]:
     """在 mjlab 上执行分段训练和检查点保存。
 
     Args:
         run: 已经校验的训练计划与运行资源。
+        estimator: 冻结估计器及归一化参数。
         tracking: 每段训练使用的 SwanLab 实验记录配置。
 
     Returns:
@@ -141,15 +146,36 @@ def train_mjlab_go2(
     initializing = time.perf_counter()
     env = ManagerBasedRlEnv(cfg=env_cfg, device=run.device, render_mode=None)
     try:
-        wrapped = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
+        adaptation = None
+        if estimator is None:
+            wrapped = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
+        else:
+            from .study.adaptive import AdaptiveWrapper
+
+            adaptation = torch.load(estimator, map_location="cpu", weights_only=True)
+            adaptation.setdefault(
+                "window",
+                json.loads((estimator.parent / "gate.json").read_text())["warmup"] + 1,
+            )
+            adaptation["digest"] = hashlib.sha256(estimator.read_bytes()).hexdigest()
+            manifest.update(
+                actor_dim=48, critic_dim=74, estimator_sha256=adaptation["digest"]
+            )
+            wrapped = AdaptiveWrapper(env, agent_cfg.clip_actions, adaptation)
         runner = CheckpointRunner(
             wrapped, asdict(agent_cfg), str(run.output), run.device
         )
+        runner.adaptation = adaptation
         runner.model_output = model_directory
         runner.backup = run.checkpoint_backup
         checkpoint_info = None
         if run.resume is not None:
             checkpoint_info = runner.load(str(run.resume), map_location=run.device)
+            if (
+                adaptation
+                and checkpoint_info["adaptation"]["digest"] != adaptation["digest"]
+            ):
+                raise ValueError("续训估计器不同")
             # RSL-RL saves a zero-based index for the last completed update.
             runner.current_learning_iteration += 1
         start_iteration = runner.current_learning_iteration
@@ -196,6 +222,13 @@ def train_mjlab_go2(
                 if isinstance(runner.logger.writer, SwanLabLogWriter):
                     runner.logger.writer.stop()
             training_seconds = time.perf_counter() - started
+        if adaptation:
+            error, reference, n = wrapped.stats.tolist()
+            if not n:
+                raise ValueError("历史窗口无有效样本")
+            manifest["estimation"] = dict(
+                mae=error / n, mean_mae=reference / n, n=int(n)
+            )
         end_steps = env.common_step_counter * plan.num_envs
         checkpoint = model_directory / f"model_{runner.current_learning_iteration}.pt"
         manifest.update(

@@ -8,7 +8,7 @@
     "configs/experiments/go2_baseline_audit.yaml": "41177aa224fd9b3e7256cbfdd2fbe956fa45205a46a367c203eb46ec233e2bb8",
     "configs/experiments/go2_baseline_formal.yaml": "7d53b4156fc16f048688d8d905381ecf1da2b9ca9d2b8432d6dec6258d076dd7",
     "configs/experiments/go2_cpu_smoke.yaml": "4e35b28b6dccd2b5934ec46f7b757c6dd46f2f610377bd1efff9772ad41294df",
-    "configs/experiments/go2_kaggle_smoke.yaml": "f60ec9ef560f771cea9001a1e6ca847d7584d5b4265958bfd38318bac4b4476a",
+    "configs/experiments/go2_gpu_smoke.yaml": "f60ec9ef560f771cea9001a1e6ca847d7584d5b4265958bfd38318bac4b4476a",
     "configs/experiments/go2_progress.yaml": "682a0b8d2013939a502cf88bdcdefd7d9d1755ffa6af6b7521b5e2b5d14b7dc4",
     "configs/experiments/go2_reward_only.yaml": "c7884598ea30692228a750ca5ac3c7c772a0388eb2b5131e0a49a4640d2b7633",
     "configs/go2_baseline.yaml": "aa982001dd2ebee7fbe8648ecad7fab1f1a479493d2e712f2eaa986d67a7f9ab",

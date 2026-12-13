@@ -11,8 +11,6 @@ ignore = ["E501", "F841"]
 quote-style = "double"
 indent-style = "space"
 line-ending = "auto"
-# 保留官方 Kaggle 技能 Markdown 的原始格式。
-exclude = [".agent/skills/kaggle-cli/**/*.md", ".agent/skills/kaggle-skills/**/*.md"]
 
 
 # --------------- UV 镜像源配置 ---------------

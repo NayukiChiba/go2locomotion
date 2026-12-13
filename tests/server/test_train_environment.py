@@ -211,7 +211,7 @@ def test_train_command_checks_before_each_run(monkeypatch, tmp_path, resume, fai
         "main.py",
         "train",
         "--experiment",
-        "go2_kaggle_smoke",
+        "go2_gpu_smoke",
         "--device",
         "cuda:1",
         "--output",

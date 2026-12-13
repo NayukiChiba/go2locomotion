@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 METHODS = ("baseline", "fixed", "drift", "progress")
+M3_METHODS = ("baseline", "fixed", "drift", "reward_only", "progress", "balance")
 HOLDOUT = ("baseline", "progress", "balance")
 SMOOTH = ("smooth1.0", "smooth0.5")
 SCENES = ("flat", "push", "slope")
@@ -43,9 +44,14 @@ class Trial:
         return f"{self.method}{sep}{self.seed}"
 
     @property
+    def reward_only(self) -> bool:
+        """判断是否为不附加漂移的速度奖励组及其先导分段。"""
+        return self.method in ("reward_only", "pilot-reward_only", "resume-reward_only")
+
+    @property
     def mode(self) -> str:
         """返回实际施加的陀螺仪噪声模式。"""
-        if self.method in SMOOTH:
+        if self.reward_only or self.method in SMOOTH:
             return "baseline"
         if self.method in ("progress", "balance"):
             return "drift"
@@ -54,6 +60,8 @@ class Trial:
     @property
     def experiment(self) -> str:
         """返回项目训练配置名称。"""
+        if self.reward_only:
+            return "go2_reward_only"
         if self.method in ("progress", "balance"):
             return f"go2_{self.method}"
         return "go2_baseline_formal"
@@ -95,6 +103,7 @@ class StudyPlan:
         expand_at_iteration: 指令课程推进轮次。
         progress_weight: 新增速度奖励的权重。
         angular_tracking_factor: 补充试验中的角速度奖励倍率。
+        protocol: 原始实验 legacy 或六组复核 m3。
     """
 
     seeds: tuple[int, ...]
@@ -113,8 +122,11 @@ class StudyPlan:
     expand_at_iteration: int
     progress_weight: float
     angular_tracking_factor: float
+    protocol: str = "legacy"
 
     def __post_init__(self) -> None:
+        if self.protocol not in ("legacy", "m3"):
+            raise ValueError("对照实验协议仅支持 legacy 和 m3")
         if (
             len(self.seeds) != 3
             or len(set(self.seeds)) != 3
@@ -154,6 +166,18 @@ class StudyPlan:
 
     def groups(self, holdout: bool = False) -> Iterator[tuple[str, tuple[Trial, ...]]]:
         """按历史轨迹的模型顺序生成同场景配对评估组。"""
+        if self.protocol == "m3":
+            if holdout:
+                raise ValueError("M3 六组共用独立评估序列")
+            for seed in self.seeds:
+                yield (
+                    f"main{seed}",
+                    tuple(
+                        Trial(m, seed, self.iterations, self.num_envs)
+                        for m in M3_METHODS
+                    ),
+                )
+            return
         for seed in self.seeds:
             methods = HOLDOUT if holdout else METHODS
             label = f"holdout/{seed}" if holdout else f"main{seed}"
@@ -179,6 +203,26 @@ class StudyPlan:
 
     def training(self, balance: bool = False) -> Iterator[Trial]:
         """安排先导、续训、正式训练及敏感性分支，保证父权重先生成。"""
+        if self.protocol == "m3":
+            if balance:
+                raise ValueError("M3 复用已有 balance 权重")
+            pilot = Trial(
+                "pilot-reward_only",
+                self.pilot_seed,
+                self.pilot_iterations,
+                self.pilot_envs,
+            )
+            yield pilot
+            yield Trial(
+                "resume-reward_only",
+                self.pilot_seed,
+                self.resume_iterations,
+                self.pilot_envs,
+                (pilot.name, self.pilot_iterations - 1),
+            )
+            for seed in self.seeds:
+                yield Trial("reward_only", seed, self.iterations, self.num_envs)
+            return
         if balance:
             for _, group in self.groups(True):
                 yield group[-1]

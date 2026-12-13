@@ -20,6 +20,7 @@ from mjlab.utils.torch import configure_torch_backends
 from go2locomotion.application.ports.go2 import TrainingRun
 
 from .gyroscope import configure_gyroscope
+from .study.storage import FileStudyStore
 from .swanlab_tracking import SwanLabLogWriter, SwanLabTracking
 
 
@@ -36,6 +37,7 @@ class CheckpointRunner(MjlabOnPolicyRunner):
 
     swanlab_run_id: str | None = None
     model_output: Path | None = None
+    backup: Path | None = None
 
     def save(self, path: str, infos: dict | None = None) -> None:
         """以原子替换保存上游模型、优化器和课程进度。"""
@@ -47,6 +49,8 @@ class CheckpointRunner(MjlabOnPolicyRunner):
         temporary = target.with_name(target.name + ".partial")
         super().save(str(temporary), infos)
         temporary.replace(target)
+        if self.backup:
+            FileStudyStore.backup_checkpoint(target, self.backup)
 
 
 def _write_manifest(output: Path, manifest: dict) -> None:
@@ -142,6 +146,7 @@ def train_mjlab_go2(
             wrapped, asdict(agent_cfg), str(run.output), run.device
         )
         runner.model_output = model_directory
+        runner.backup = run.checkpoint_backup
         checkpoint_info = None
         if run.resume is not None:
             checkpoint_info = runner.load(str(run.resume), map_location=run.device)

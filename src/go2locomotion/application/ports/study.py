@@ -1,6 +1,6 @@
 """对照实验依赖的训练、仿真、存储与展示端口。"""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -15,6 +15,12 @@ class StudyStore(Protocol):
 
     def prepare(self) -> None:
         """创建批次并记录依赖及代码版本。"""
+        ...
+
+    def import_reference(
+        self, trials: tuple[Trial, ...], source: Path, checks: Path
+    ) -> None:
+        """根据归档哈希导入指定终点、清单和日志。"""
         ...
 
     def manifest(self, trial: Trial) -> dict | None:
@@ -35,6 +41,12 @@ class StudyStore(Protocol):
 
     def episodes(self, label: str) -> list[dict] | None:
         """读取指定组的逐回合记录。"""
+        ...
+
+    def traces(
+        self, label: str, group: tuple[Trial, ...], seed: int
+    ) -> Iterator[tuple[tuple[str, str, str, int], list[list[float]]]]:
+        """按模型、场景、噪声和回合种子读取首个回合的仿真真值。"""
         ...
 
     def save(self, folder: str, tables: dict[str, list[dict]]) -> None:

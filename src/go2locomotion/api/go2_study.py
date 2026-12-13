@@ -8,15 +8,20 @@ from time import sleep
 from configs import go2_study_config as config
 from configs import load_config, paths
 from go2locomotion.application.ports.study import StudyServices
-from go2locomotion.application.use_cases.study import evaluate_models, run_study
-from go2locomotion.domain.study import StudyPlan, Trial
+from go2locomotion.application.use_cases.study import (
+    evaluate_models,
+    prepare_reference,
+    run_study,
+)
+from go2locomotion.domain.study import EPISODES, StudyPlan, Trial
 from go2locomotion.infrastructure.study.runtime import run_worker
 from go2locomotion.infrastructure.study.storage import FileStudyStore, latest_checkpoint
 
 from .go2_training import run_go2_training
 
 
-def _plan() -> StudyPlan:
+def _plan(protocol: str | None = None) -> StudyPlan:
+    protocol = protocol or config.protocol
     formal = load_config(
         "go2_training.yaml",
         paths=paths,
@@ -37,7 +42,28 @@ def _plan() -> StudyPlan:
         or progress.angular_tracking_factor != 1
     ):
         raise ValueError("速度与角速度对照组应仅改变角速度奖励倍率")
+    if protocol == "m3":
+        reward = load_config(
+            "go2_training.yaml",
+            paths=paths,
+            overlay=paths.experiments_dir / "go2_reward_only.yaml",
+        )
+        if (
+            reward.mode != "baseline"
+            or reward.progress_weight != progress.progress_weight
+            or reward.angular_tracking_factor != 1
+            or reward.action_rate_factor != 1
+            or reward.curriculum.expand_at_iteration
+            != formal.curriculum.expand_at_iteration
+            or any(
+                getattr(reward, key) != getattr(formal, key)
+                for key in ("iterations", "seeds", "num_envs", "save_interval")
+            )
+            or abs(config.m3_evaluation_seed - config.evaluation_seed) < EPISODES
+        ):
+            raise ValueError("请检查 M3 单项奖励、训练预算和独立评估种子")
     return StudyPlan(
+        protocol=protocol,
         progress_weight=progress.progress_weight,
         angular_tracking_factor=balance.angular_tracking_factor,
         seeds=formal.seeds,
@@ -45,7 +71,9 @@ def _plan() -> StudyPlan:
         iterations=formal.iterations,
         save_interval=formal.save_interval,
         expand_at_iteration=formal.curriculum.expand_at_iteration,
-        evaluation_seed=config.evaluation_seed,
+        evaluation_seed=config.m3_evaluation_seed
+        if protocol == "m3"
+        else config.evaluation_seed,
         holdout_seed=config.holdout_seed,
         audit_seed=config.audit_seed,
         pilot_seed=config.pilot_seed,
@@ -83,7 +111,7 @@ def _plot(root: Path, plan: StudyPlan) -> None:
     plot_study(root, plan)
 
 
-def _train(root: Path, trial: Trial) -> None:
+def _train(root: Path, trial: Trial, *, archive: Path | None = None) -> None:
     output = root / trial.name
     if output.exists():
         raise FileExistsError(f"{output} 缺少完整训练清单，请检查后重试")
@@ -97,6 +125,7 @@ def _train(root: Path, trial: Trial) -> None:
         seed=trial.seed,
         output=output,
         model_output=output,
+        checkpoint_backup=archive / trial.name if archive else None,
         num_envs=trial.num_envs,
         iterations=trial.iterations,
         action_rate_factor=trial.action_rate_factor,
@@ -148,7 +177,9 @@ def run_go2_evaluation(
 def run_go2_study(
     *,
     stage: str,
+    protocol: str | None = None,
     study: Path | None = None,
+    reference: Path | None = None,
     wait: bool = False,
     archive: Path | None = None,
     holdout: bool = False,
@@ -159,15 +190,38 @@ def run_go2_study(
 
     Args:
         stage: 要执行的阶段。
+        protocol: 实验协议，默认取 go2_study.yaml。
+        reference: 可选的历史批次原始数据目录。
         study: 实验根目录，默认取 paths.study_dir。
         wait: 是否等待未完成的训练。
-        archive: 评估结果的 Drive 归档目录。
+        archive: 训练检查点和评估结果的 Drive 归档目录。
         holdout: 在汇总或回放时选用补充对照。
         folder: 回放的分组名。
         video: 是否同时生成视频。
     """
-    root = (study or paths.study_dir).expanduser().resolve()
-    plan = _plan()
+    plan = _plan(protocol)
+    default_root = (
+        paths.runs_dir / "go2study-m3" / "raw"
+        if plan.protocol == "m3"
+        else paths.study_dir
+    )
+    root = (study or default_root).expanduser().resolve()
+    if stage == "prepare":
+        if plan.protocol != "m3":
+            raise ValueError("prepare 只用于 m3 协议")
+        index = paths.runs_dir / config.m3_reference
+        prepare_reference(
+            plan,
+            FileStudyStore(root),
+            (reference or index / "raw").expanduser().resolve(),
+            index / "SHA256SUMS",
+        )
+        return
+    if archive is not None:
+        archive = archive.expanduser().resolve()
+        if archive.is_relative_to(root) or root.is_relative_to(archive):
+            raise ValueError("本地批次和归档目录必须分开")
+        FileStudyStore.check_archive(archive)
     if config.poll_seconds <= 0:
         raise ValueError("轮询间隔必须为正")
 
@@ -182,7 +236,7 @@ def run_go2_study(
 
     services = StudyServices(
         store=FileStudyStore(root),
-        train=partial(_train, root),
+        train=partial(_train, root, archive=archive),
         evaluate=_batch_evaluate,
         audit=partial(
             run_worker, partial(_audit, root, plan.audit_seed), root / "audit.txt"

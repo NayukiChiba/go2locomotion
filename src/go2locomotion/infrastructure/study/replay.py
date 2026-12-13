@@ -16,13 +16,13 @@ from .evaluation import scenario_config
 def render(study: Path, folder: str, video: bool, episode: int) -> None:
     """根据已记录的 qpos 重建首个配对回合的关键帧和可选视频。"""
     holdout = folder.startswith("holdout/")
-    label = "Balanced" if holdout else "Drift + progress"
     out = study / ("holdout" if holdout else "results")
     out.mkdir(exist_ok=True)
     sample = study / folder
     train_seed = sample.name.removeprefix("main")
     level = np.load(sample / "level.npz")
     methods = len(level["qpos"][0]) // 4
+    label = "Balanced" if holdout or methods == 6 else "Drift + progress"
     if methods < 2:
         raise ValueError("回放需要至少两份策略轨迹")
     fig, axes = plt.subplots(2, 3, figsize=(14.4, 6.8), layout="constrained")

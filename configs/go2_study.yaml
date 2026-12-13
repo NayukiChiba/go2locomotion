@@ -1,3 +1,7 @@
+# legacy 可复算原始批次，m3 只新增速度奖励单项训练。
+protocol: legacy
+m3_evaluation_seed: 86000
+m3_reference: go2study-20261212-121328
 # 固定对照协议。训练种子与预算继承 go2_baseline_formal。
 evaluation_seed: 84000
 holdout_seed: 85000

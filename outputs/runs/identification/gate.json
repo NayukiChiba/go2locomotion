@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "seconds": 65.24889324899993,
+  "audit": [
+    {
+      "mu": 0.4,
+      "actual": 0.4000000059604645,
+      "contacts": 17124,
+      "slip_m_s": 0.09359116107225418
+    },
+    {
+      "mu": 0.9,
+      "actual": 0.8999999761581421,
+      "contacts": 18800,
+      "slip_m_s": 0.08281571418046951
+    },
+    {
+      "mu": 1.4,
+      "actual": 1.399999976158142,
+      "contacts": 21558,
+      "slip_m_s": 0.09783831983804703
+    }
+  ],
+  "windows": [
+    46413,
+    5157,
+    256770
+  ],
+  "warmup": 49,
+  "mean": 0.8999999165534973,
+  "early_terminations": 0,
+  "hashes": {
+    "estimator.pt": "5b3bacaa8391b8fa2659b970155b1baa2bc1da8d584bf3b3798d513fb3645c3f",
+    "errors.csv": "25549cb37cc474fa8687c2d6b3327d77b949201370e345e93f1220e92744f77c",
+    "epochs.csv": "ebfddf6e003225bcc6f830e7eb91400101280facdcd851516d90f50c51af4330",
+    "samples.npz": "40d2fc6caeace5a780ccb88c491187ba56d4b2f641ff68804995d7e19e21c986",
+    "validation.npz": "c9ae45e93f08e789d3f2eb4526f3002edcae64ed5c49f148e2fcf4b2d7730366"
+  }
+}

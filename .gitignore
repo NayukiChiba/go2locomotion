@@ -404,3 +404,13 @@ debug/
 release/
 
 uv.lock
+
+/whu-reports/whu-thesis/
+/whu-reports/build/
+/whu-reports/figures/
+/whu-reports/identity.local.*
+
+/outputs/runs/identification/*/
+/outputs/runs/identification/*.npz
+/outputs/runs/identification/*.log
+/outputs/runs/identification/gate-original.json

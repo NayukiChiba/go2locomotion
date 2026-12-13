@@ -1,0 +1,47 @@
+\page{附录 A\quad 复现}{参数、入口和运行顺序}
+表~\ref{t:params} 归纳正式实验的共用设置。以项目根目录为工作目录，先根据 README 安装依赖。模型和日志放在各自运行目录，重训时使用新的目录，保留原始实验。
+\begin{center}
+\captionof{table}{正式训练与估计器超参数}\label{t:params}
+\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll}\toprule
+项目 & 设置\\\midrule
+GPU 与解释器 & Colab Tesla T4，Python 3.13.18，CUDA 12.8\\
+仿真 & MuJoCo 3.11.0，mjlab 1.6.0，Warp 1.19.0\\
+训练框架 & PyTorch 2.9.1，RSL-RL 5.4.2\\
+策略与价值网络 & 512 / 256 / 128，ELU，独立观测归一化\\
+PPO & $\gamma=0.99$，GAE 0.95，裁剪 0.2，初始学习率 0.001\\
+采样与优化 & 512 环境，每轮 24 步，5 遍，4 个小批次，500 轮\\
+检查点 & 每 50 轮保存，正式比较固定第 499 号\\
+辨识 & 50 帧，卷积核 5，通道数 32，Adam，批量 256\\
+测试 & 20 秒，50 Hz，每组每个种子十回合\\\bottomrule
+\end{tabular*}\end{center}
+\sectiontitle{命令与模型}
+使用 \texttt{python main.py} 加以下子命令。单模型训练为 \texttt{train}，评估为 \texttt{eval}。历史基线按 \texttt{study train} 运行，主批次使用 \texttt{study prepare --protocol m3} 导入对照，再训练和评估新增组。摩擦实验按 \texttt{study collect}、\texttt{study identify}、\texttt{study train --protocol adaptive}、\texttt{study batch --protocol adaptive} 的顺序运行。完整参数及目录见 README。
+
+入选模型为 \Winner。使用 \texttt{export} 导出包含经验归一化的 \texttt{actor.jit}。输入为浮点批矩阵，顺序见表~\ref{t:obs}，离线推理不再额外标准化。使用 \texttt{smoke} 在平地白噪声序列 89000 上逐步比对参考实现。保留每步真值和动作最大绝对差。\SmokeText
+\sectiontitle{证据边界}
+历史、开发、正式、辨识、闭环和加载回合分别编号。归档清单使用 SHA-256 校验。只读复核用 \texttt{verify}。所有门槛通过后执行 \texttt{freeze}，再使用 \texttt{package} 生成压缩包。模型权重或轨迹变化会使已冻结清单校验失败。
+
+\page{附录 B\quad 证据索引}{图片、实验编号与数据追溯}
+表~\ref{t:figs} 列出图片与原始记录。M3 主批次编号为 \texttt{go2study-m3-20261213-01}。原始序列按 50 Hz 记录，回放姿态每五步保留一次。相机视角只影响展示，指标直接由仿真器测得。
+\begin{center}
+\captionof{table}{图像文件与实验记录对照，文件名省略 .png}\label{t:figs}
+\fontsize{10}{14}\selectfont
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll}\toprule
+图号 & 文件或前缀 & 来源\\\midrule
+\ref{f:train} & training & 六组 18 次训练，各 500 轮\\
+\ref{f:compare} & comparison & 86000--86009，六组同条件\\
+\ref{f:tracking} & tracking & 漂移平地，三种子逐步速度\\
+\ref{f:recover} & recovery & 侧推超时与连续稳定窗口\\
+\ref{f:failure} & timeout & reward\_only44，86000，漂移，7.9 s\\
+\ref{f:flat} & mujoco\_flat\_01 至 04 & progress42，86000，漂移平地\\
+\ref{f:push} & mujoco\_push\_01 至 04 & progress42，86000，漂移侧推\\
+\ref{f:slope} & mujoco\_slope\_01 至 04 & progress42，86000，漂移上坡\\
+\ref{f:segments} & segments & 五段指令逐段统计\\\bottomrule
+\end{tabular*}\end{center}
+\sectiontitle{从汇总表回到记录}
+主实验的 \texttt{runs.csv} 关联训练种子、任务编号和权重摘要。\texttt{episodes.csv} 提供逐回合值，\texttt{per\_seed.csv} 与 \texttt{summary.csv} 保存两级聚合。\texttt{effects.csv} 保存交互量。\texttt{segments.csv} 和 \texttt{recoveries.csv} 分别记录分段误差和超时。原生截图的 \texttt{frames.csv} 列出原始姿态所在的帧、列与轨迹 SHA-256。
+
+辨识阶段的 \texttt{collection.json} 保存采样权重，\texttt{errors.csv} 提供独立种子、摩擦、指令段和接触分组。闭环回合见 \texttt{comparison.csv}，以轨迹名和列号定位原始序列。\texttt{statistics.csv} 给出每项指标的三种子均值与样本方差。\texttt{selection.json} 记录模型决策。
+\sectiontitle{AI 辅助声明}
+\AI\ 所有曲线、误差、恢复判定和回放均来自本项目的训练及仿真记录。未使用生成式图像替代仿真实验。
+\end{document}

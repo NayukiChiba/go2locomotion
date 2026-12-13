@@ -1,0 +1,14 @@
+# 第三方来源与许可
+
+| 项目 | 版本与许可 | 使用范围 |
+| --- | --- | --- |
+| [Unitree Robotics](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/f954f6e28d214153a340e43e475853cbcc16df88) | f954f6e，Apache-2.0 | Go2 模型、任务配置与基线奖励 |
+| [mjlab](https://github.com/mujocolab/mjlab/tree/v1.6.0) | 1.6.0，Apache-2.0 | 环境、物理随机化、评估接口 |
+| [MuJoCo](https://github.com/google-deepmind/mujoco) 与 [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp) | 3.11.0，Apache-2.0 | 仿真和原生回放 |
+| [Warp](https://github.com/NVIDIA/warp) | 1.19.0，Apache-2.0 | 并行接触求解 |
+| [RSL-RL](https://github.com/leggedrobotics/rsl_rl) | 5.4.2，BSD-3-Clause | PPO 与策略标准化 |
+| [PyTorch](https://github.com/pytorch/pytorch) | 2.9.1，BSD 风格 | 训练、推理与 TorchScript |
+| [SwanLab](https://github.com/SwanHubX/SwanLab) | 0.10.7，Apache-2.0 | 离线训练日志 |
+| [WHU-Thesis](https://github.com/NayukiChiba/whu-thesis/tree/4f116f00128ea19243052d9329696927a7723277) | LPPL 1.3c | 报告排版，独立检出上游模板 |
+
+交付物不捆绑第三方仓库、预训练策略或模型资产。原始权重由本项目在 Go2 仿真中训练。漂移、奖励增量、辨识、评估与复核工具由项目实现。文献见最终报告，AI 辅助范围见报告末页。

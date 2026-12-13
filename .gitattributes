@@ -28,3 +28,6 @@
 *.pdf binary
 *.zip binary
 *.tar.gz binary
+
+# 保留实验表的原始行尾，使 Drive 和 Git 摘要一致。
+/outputs/runs/identification/*.csv -text

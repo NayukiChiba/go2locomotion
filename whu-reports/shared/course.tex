@@ -1,0 +1,29 @@
+\documentclass[type=bachelor]{whu-thesis}
+\whusetup{info={title={四足机器人速度跟踪与摩擦辨识},author={},department={武汉大学},year=2026,month=12},style={license=false,font=termes,math-font=termes,cjk-font=fandol,bib-backend=biblatex,bib-style=numerical,bib-resource={bibliography/course.bib}}}
+\ExplSyntaxOn
+\cs_set_protected:Npn \__whu_bachelor_frontmatter_output: {}
+\ExplSyntaxOff
+\usepackage{xcolor,booktabs,tabularx,caption}
+\definecolor{lake}{HTML}{005949}
+\definecolor{ink}{HTML}{17344B}
+\definecolor{wash}{HTML}{E8F2EE}
+\graphicspath{{figures/}}
+\newcommand{\sectiontitle}[1]{\par\vspace{7pt}\noindent{\color{lake}\heiti\fontsize{14}{18}\selectfont #1\par}\vspace{4pt}}
+\newcommand{\topline}[2]{\noindent{\color{lake}\bfseries #1}\hfill{\small 武汉大学\quad 强化学习与机器人控制\quad 赛道 A}\par\vspace{-4pt}\noindent{\color{lake}\rule{\linewidth}{1pt}}\par\vspace{5pt}\noindent{\color{ink}\heiti\fontsize{20}{26}\selectfont #2\par}\vspace{10pt}}
+\newcommand{\sceneview}[2]{\includegraphics[width=.365\linewidth]{mujoco_#1_#2.png}}
+\newcommand{\chart}[3]{\par\begingroup\centering\includegraphics[width=\linewidth,height=.365\textheight,keepaspectratio]{#1.png}\captionof{figure}{#2}\label{f:#3}\par\endgroup}
+\newcommand{\take}[1]{\par\vspace{7pt}\noindent\colorbox{wash}{\parbox{\dimexpr\linewidth-2\fboxsep}{\color{lake}\small #1}}\par}
+\newcommand{\page}[2]{\clearpage\topline{#1}{#2}}
+\newcommand{\AI}{使用 OpenAI Codex 辅助代码编写、实验调度、数据复核、图表制作与中文起草。实验判断及提交内容由作者负责。}
+\newcommand{\bodyfont}{\fontsize{11}{17}\selectfont}
+\begin{document}
+\newgeometry{top=22mm,bottom=23mm,left=24mm,right=24mm,footskip=12mm}
+\pagestyle{plain}\pagenumbering{arabic}
+\renewcommand{\thefigure}{\arabic{figure}}
+\renewcommand{\thetable}{\arabic{table}}
+\captionsetup{font=small,skip=4pt,labelfont=bf}
+\raggedbottom\linespread{1.0}\bodyfont
+\setlength{\parindent}{2em}\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\renewcommand{\arraystretch}{1.17}

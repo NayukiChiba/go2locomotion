@@ -2,6 +2,68 @@
 
 《强化学习与机器人控制》课程四足机器人赛道项目。使用 Unitree Go2 在仿真中训练和评估速度跟踪策略。
 
+## 课程交付与复核
+
+完整匿名包解压后在根目录操作。先打开 `reports/final.pdf`，附录列出每张图与实验的对应关系。独立 PNG 在 `figures/`，入选模型和验证记录在 `model/`。`outputs/` 保留原始相对路径，供程序直接复算。公开 Git 仓库仅保留源码、配置、汇总、图表和哈希，大模型及原始轨迹从课程包或 Drive 取得。
+
+### Mac 或 CPU 复核
+
+```bash
+uv sync --extra course --extra play
+source .venv/bin/activate
+python main.py verify
+python main.py play --at 5.3
+```
+
+`verify` 逐列复算原始回合并检查冻结清单。解压后还可执行 `shasum -a 256 -c SHA256SUMS` 核对整个交付包。回放使用项目文档中的 Unitree 模型资产，桌面窗口只用于回放。下列示例在项目根目录直接加载导出的策略，零向量只检查接口，不用于控制机器人。
+
+```python
+import json
+from pathlib import Path
+
+import torch
+
+model = Path("outputs/course/model")
+policy = torch.jit.load(str(model / "actor.jit"), map_location="cpu").eval()
+width = json.loads((model / "policy.json").read_text())["input"]
+with torch.no_grad():
+    print(policy(torch.zeros(1, width)).shape)
+```
+
+Actor 输入是标准化前的 float32。0–2 为三轴角速度，3–5 为机身系重力方向，6–8 为前进、横移与偏航指令，9–10 为相位正弦与余弦，11–22 为相对关节角，23–34 为相对关节速度，35–46 为前一步动作。JIT 内含训练时均值和标准差，分母增加 0.01。自适应消融模型额外读取索引 47 的摩擦预测，代码见 `infrastructure/study/history.py`。12 维输出按左前、右前、左后、右后各髋、大腿、膝排列。目标为默认角加 0.25 倍输出再减编码器偏差，保留物理限位，不额外裁剪。详细默认角和噪声见终稿表 1。
+
+### Colab T4 训练和独立回合
+
+在空目录检出项目或解压交付包，安装 uv 后从根目录运行。使用离线 SwanLab，无需 API Key。Unitree 与日志工具的 protobuf 约束按已验证环境统一。
+
+```bash
+uv venv --python 3.13
+source .venv/bin/activate
+printf 'protobuf==6.33.6\n' > /tmp/go2-constraints.txt
+uv --no-config pip install --torch-backend cu128 --overrides /tmp/go2-constraints.txt -e . \
+  'unitree-rl-mjlab @ git+https://github.com/unitreerobotics/unitree_rl_mjlab.git@f954f6e28d214153a340e43e475853cbcc16df88' \
+  mjlab==1.6.0 torch==2.9.1 rsl-rl-lib==5.4.2 mujoco==3.11.0 mujoco-warp==3.11.0 warp-lang==1.19.0 matplotlib==3.11.2 swanlab==0.10.7
+export MUJOCO_GL=egl OMP_NUM_THREADS=2 WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
+python main.py smoke
+```
+
+`smoke` 使用包内权重，在独立平地白噪声回合 89000 逐步比较 RSL-RL 与导出动作，容差 1e-5。输出保存在 `outputs/course/model/`。重新实测和导出请在解压副本中运行，保留冻结原件。
+
+### 独立重训
+
+单份正式基线使用 `python main.py train --experiment go2_baseline_formal`，单份组合策略使用 `python main.py train --experiment go2_progress`，评估使用 `python main.py eval`。完整批次复现见 [批量协议](docs/deployment/go2study.md)。已提供六组终点时，以下命令从同一组 balance 策略重新采集。请在新工作树中运行，保留 `outputs/runs/go2study-m3-20261213-01/raw/` 中的 balance 与 progress 三种子目录。默认独立目录为 `outputs/runs/identification`，已有批次时各步传相同的 `--study` 新路径。
+
+```bash
+python main.py study collect
+python main.py study identify
+python main.py study train --protocol adaptive
+python main.py study batch --protocol adaptive
+python main.py export
+python main.py smoke
+```
+
+辨识不通过时训练会拒绝继续。训练阶段可用 `--archive` 指向 Drive，保存每 50 轮和末次检查点。训练预算、辨识超参数和种子分别在 `configs/experiments/go2_balance.yaml` 与 `configs/go2_study.yaml`。训练试验的中断与恢复记录、离线日志和回合表分目录保存。跨设备重训可能产生数值差异。报告构建和冻结见 [课程报告](whu-reports/README.md)。
+
 ## 开发环境
 
 项目使用 Python 3.13。在仓库根目录运行 `uv run -m main --help`，uv 会安装项目并启动命令行。在配置好 Unitree/mjlab 和 PyTorch 的训练环境中，运行 `uv run -m main go2` 验证 Go2 基线。 [版本与依赖配置](pyproject.toml) · [环境安装与验收](docs/deployment/colab/robot-training.md)

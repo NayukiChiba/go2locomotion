@@ -1,0 +1,87 @@
+\page{03\quad 实验\quad 3.2}{课程扩展前后发生了什么}
+图~\ref{f:train} 对齐了六组策略的迭代进度。每条曲线对应相同数量的环境交互。第 300 轮后，新的采样范围包含更大的横向速度和前进指令。部分在途回合仍沿用原有指令，因而切换带来的影响分散在一段时间内。
+\chart{training}{六组训练曲线及速度指令课程的扩展位置}{train}
+\sectiontitle{短期变化和后续恢复}
+在表~\ref{t:train} 中，选取零基迭代 250 至 299、300 至 349 和 450 至 499 三个窗口。每格列出三种子的平均回报和平均回合长度。组合组在课程切换后回合长度短期下降约 95 步，末段恢复至 931 步。单加奖励组出现相近趋势。基线的回合更长，但不能据此判断它更善于执行指令。
+\begin{center}
+\captionof{table}{训练窗口内的回报与回合长度，后者以控制步计}\label{t:train}
+\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr}\toprule
+训练方法 & 250--299 & 300--349 & 450--499\\\midrule
+baseline & 33.37 / 932 & 30.99 / 906 & 34.86 / 957\\
+reward\_only & 28.36 / 861 & 28.78 / 782 & 43.67 / 912\\
+progress & 28.59 / 877 & 27.99 / 782 & 43.82 / 931\\\bottomrule
+\end{tabular*}
+\end{center}
+训练期间指令分布改变，且各组奖励权重不同。训练日志中的累计误差也受回合长度影响。后续用固定指令和相同物理量重新评分。原始迭代值共 9000 行，见主批次 \texttt{training.csv}。
+
+\page{03\quad 实验\quad 3.3}{速度收益伴随偏航和姿态代价}
+表~\ref{t:main} 汇总附加漂移的平地结果和两种噪声合计的侧推恢复次数。图~\ref{f:compare} 将同一测试场景中的原始基线和消融组置于相同尺度。水平误差最低的方案与按时恢复最多的方案并不重合。
+\begin{center}
+\captionof{table}{水平误差均值及种子间方差、偏航、姿态和侧推恢复}\label{t:main}
+\fontsize{10}{14}\selectfont
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr}\toprule
+方法 & 水平 (m/s) & 方差 ($10^{-3}$) & 偏航 (rad/s) & 倾角 & 恢复\\\midrule
+baseline & 0.548 & 1.188 & 0.120 & $2.16^\circ$ & 60/60\\
+fixed & 0.498 & 0.576 & 0.115 & $1.87^\circ$ & 60/60\\
+drift & 0.532 & 0.375 & 0.114 & $1.87^\circ$ & 60/60\\
+reward\_only & 0.131 & 0.069 & 0.222 & $4.04^\circ$ & 53/60\\
+progress & 0.154 & 0.418 & 0.231 & $4.36^\circ$ & 60/60\\
+balance & 0.163 & 1.899 & 0.140 & $3.14^\circ$ & 59/60\\\bottomrule
+\end{tabular*}\end{center}
+\chart{comparison}{相同场景和噪声条件下的主实验对照}{compare}
+组合方案相对基线的三个种子水平误差依次减少 0.432、0.406、0.346 m/s。平均减少 0.395 m/s，配对差样本方差约为 0.00193。固定零偏组平均改善 0.050 m/s，但在相同条件下只前进约 0.151 m/s，尚未解决主要缺口。
+
+偏航加权组相对组合方案的偏航误差降低 0.091 rad/s，水平误差增加 0.010 m/s，平均动作变化量从 1.400 升至 1.561。若任务强调转向精度，后者值得继续研究。当前任务还要求侧推稳定性，单看某一列容易选错策略。
+
+\page{03\quad 实验\quad 3.4}{从误差曲线分离奖励和漂移}
+图~\ref{f:tracking} 给出三种子在相同平地漂移序列下的前进和转向曲线。图中平滑仅用于展示，定量误差来自逐控制步原值。基线在大部分时段低于目标。增加速度奖励后主要误差由长期欠速转向切换迟滞和局部超调。
+\chart{tracking}{平地附加漂移下的前进速度与偏航角速度响应}{tracking}
+\sectiontitle{二因素消融}
+令 $E_{ij}$ 表示是否有训练漂移 $i$ 和速度奖励 $j$ 时的水平 RMSE。固定角速度权重为 1。单加奖励的差为 $E_{01}-E_{00}=-0.417$ m/s，已有漂移时奖励差为 $E_{11}-E_{10}=-0.378$ m/s。交互项
+\[
+(E_{11}-E_{10})-(E_{01}-E_{00})=+0.0386\ {\rm m/s}
+\]
+在三个种子上分别为 $+0.0666,+0.0196,+0.0295$ m/s。这表明在当前设计下，训练漂移削弱了奖励在平地上的平均降误差幅度。已有奖励时再加漂移，误差变化分别为 $+0.033,-0.004,+0.039$ m/s，方向并不一致。
+\sectiontitle{为什么还要检验侧推}
+同一策略从稳态跟踪转向扰动恢复时，需要在继续前进与抑制横向运动之间重新分配动作。加速度度量或平地误差都无法单独回答受推后是否按时恢复。为此单列侧推结果，并从原始轨迹检查超时发生在跌倒、横向速度偏大还是稳定时间不足的条件下。
+
+\page{03\quad 实验\quad 3.5}{一次跑满回合的恢复失败}
+图~\ref{f:recover} 展示首次持续达标时间与截止线的关系。单加奖励组的七次超时全部来自训练种子 44，白噪声五次、附加漂移两次，首次稳定时间分布在 3.70 至 4.24 秒。主评估的 1080 个回合均持续 20 秒，因而按完成率排序会完全遗漏这些差异。
+\chart{recovery}{侧推后的横向速度、倾角与首次持续稳定窗口}{recover}
+\noindent\begin{minipage}[t]{.48\linewidth}\vspace{0pt}
+\includegraphics[width=\linewidth]{timeout.png}
+\captionof{figure}{种子 44，侧推漂移回合 86000，7.9 s 的 MuJoCo 回放}\label{f:failure}
+\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}\vspace{0pt}
+图~\ref{f:failure} 对应单加奖励策略。第 5 秒受到侧推，截止时刻是第 8 秒。该轨迹直到第 9.22 秒才完成连续 25 帧的稳定窗口，恢复耗时 4.22 秒。单张姿态图只能说明当时仍能站立，是否恢复需要检查连续时间序列。
+
+偏航加权组也有一次超时。种子 42 的漂移回合 86008 用了 3.14 秒，超过截止线 0.14 秒。保留连续时间可以区分轻微超时与长期失稳。
+\end{minipage}
+\take{组合组 60 次侧推均在时限内恢复，且上坡平均跟踪误差较低。基于这些取舍，将 progress 作为后续评估的参照，避免根据平地单项最优回选策略。}
+
+\page{03\quad 实验\quad 3.6}{从起步到侧推的原生仿真回放}
+图~\ref{f:flat} 与图~\ref{f:push} 来自同一份 progress42 终点权重，评估种子 86000，原白噪声上叠加漂移。Mac 本地 MuJoCo 3.11.0 查看器读取云端保存的关节角、机身位置与四元数。每幅图按左上、右上、左下、右下的顺序排列。
+\begin{center}
+\sceneview{flat}{01}\hspace{5pt}\sceneview{flat}{02}\\
+\sceneview{flat}{03}\hspace{5pt}\sceneview{flat}{04}
+\captionof{figure}{平地跟踪，依次为 1.6、4.5、8.8、13.7 s，后两帧对应相反转向}\label{f:flat}
+\end{center}
+\begin{center}
+\sceneview{push}{01}\hspace{5pt}\sceneview{push}{02}\\
+\sceneview{push}{03}\hspace{5pt}\sceneview{push}{04}
+\captionof{figure}{侧推前后，依次为 4.8、5.3、5.7、6.4 s，侧推在 5.0 s 施加}\label{f:push}
+\end{center}
+此回合在扰动后 1.48 秒达到持续稳定要求。因此 6.4 秒截图仍处于计时窗口内。原图索引保留权重、帧号、轨迹列和散列值。
+
+\page{03\quad 实验\quad 3.7}{上坡与换向暴露了哪些局限}
+图~\ref{f:slope} 保持相同权重和指令，只把平面绕世界 $y$ 轴旋转，使正 $x$ 方向上升。斜坡法向固定，机器人转向后前进方向与最大坡度方向不再完全重合。
+\begin{center}
+\sceneview{slope}{01}\hspace{5pt}\sceneview{slope}{02}\\
+\sceneview{slope}{03}\hspace{5pt}\sceneview{slope}{04}
+\captionof{figure}{$4^\circ$ 坡面附加漂移，依次为 1.7、4.8、8.4、12.8 s}\label{f:slope}
+\end{center}
+漂移条件下，基线上坡水平误差为 0.629 m/s，单加奖励、组合与偏航加权组分别为 0.244、0.226、0.270 m/s。组合组水平误差的种子间方差为 0.000233。平地误差最小的单加奖励组在上坡失去领先。图~\ref{f:segments} 进一步按四秒指令段拆分响应。
+\begingroup\centering
+\includegraphics[width=.9\linewidth,height=.235\textheight,keepaspectratio]{segments.png}
+\captionof{figure}{按指令段拆分的误差、转向与超调}\label{f:segments}
+\par\endgroup
+组合组在平地两个 0.8 m/s 指令段的末秒仍分别超速 0.154、0.140 m/s。提高偏航权重使左右转两段的角速度误差从 0.312、0.219 降至 0.139、0.147 rad/s。误差随运动阶段改变，因此下面继续检验一秒运动历史能提供多少环境信息。

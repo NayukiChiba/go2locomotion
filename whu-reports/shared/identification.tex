@@ -1,0 +1,60 @@
+\page{03\quad 实验\quad 3.8}{一秒运动历史能否辨识摩擦}
+在独立的平地环境中，为四个足端碰撞体设置共享摩擦系数。逐环境扩展 MuJoCo 模型字段，检查实际写入值，每 20 步抽查活跃足地接触的切向系数。表~\ref{t:contact} 中，三个档位均能在接触求解器中区分。滑移统计先将足端站点的右前、左前、右后、左后顺序转换为接触传感器的左前、右前、左后、右后顺序，再平均处于接触状态的水平速率。
+\begin{center}
+\captionof{table}{接触参数与支撑期足端水平速率}\label{t:contact}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr}\toprule
+设定值 & 实际接触系数 & 抽查接触数 & 平均水平速率 (m/s)\\\midrule
+0.4 & 0.400 & 17124 & 0.0936\\
+0.9 & 0.900 & 18800 & 0.0828\\
+1.4 & 1.400 & 21558 & 0.0978\\\bottomrule
+\end{tabular*}
+\end{center}
+不同档位的速率有差异，但没有单调关系。接触时间、关节动作和支撑切换共同影响测量。仅凭一个瞬时足速难以反推出摩擦系数。
+\sectiontitle{分组、标签和数据边界}
+冻结三份 balance 策略。每个策略、每档摩擦分别采集六组十回合，每组在第 5 秒侧推。每条轨迹保留 1000 帧，记录 47 维 Actor 输入、足端速度与环境标签。采集种子和回合编号共同决定随机流，同一编号的噪声跨策略和摩擦档复用。540 条轨迹无提前终止，采集耗时 73.05 秒。
+
+种子 104 至 106 的每十条轨迹留出最后一条用于早停，其余用于拟合。两部分步幅为五，分别得到 46413 和 5157 个窗口。种子 107 至 109 各有 90 条独立轨迹，逐步计算窗口，合计 256770 个。前 49 帧使用训练均值 0.9，未计入成熟窗口误差。没有将相邻重叠窗口随机分散到训练和验证集。
+\sectiontitle{模型与损失}
+对拟合帧逐维标准化，标准差下限 0.01。历史模型接收 $47\times50$ 输入，两层一维卷积均为 32 通道、核宽 5、ELU 激活。时间平均池化后线性回归一个标量。单帧基准使用 64、32 两层 ELU 全连接网络。两者用 Adam 最小化均方误差，学习率 0.001，批量 256，最多 50 轮，连续五轮开发误差未改善即停止。两模型合计耗时 65.25 秒。
+
+\page{03\quad 实验\quad 3.9}{估计精度如何随策略改变}
+表~\ref{t:mae} 只使用独立验证轨迹，三种方案共享相同的有效时刻。历史模型在每个验证种子上均严格优于两个对照，达到继续策略训练的预设条件。每个种子有 85590 个有效窗口，但相邻窗口重叠，不能据此声称有同样数量的独立样本。
+\begin{center}
+\captionof{table}{固定采集策略下摩擦估计的平均绝对误差与均方根误差}\label{t:mae}
+\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr}\toprule
+验证种子 & 常数 MAE / RMSE & 单帧 MAE / RMSE & 历史 MAE / RMSE\\\midrule
+107 & 0.3333 / 0.4082 & 0.1564 / 0.1995 & 0.0336 / 0.0443\\
+108 & 0.3333 / 0.4082 & 0.1560 / 0.1987 & 0.0340 / 0.0444\\
+109 & 0.3333 / 0.4082 & 0.1562 / 0.1992 & 0.0335 / 0.0441\\\bottomrule
+\end{tabular*}\end{center}
+种子 107 上，历史模型在五个指令段的 MAE 依次为 0.0446、0.0315、0.0370、0.0311、0.0265。起步段误差最大。中档摩擦恰好等于常数均值，常数在这一档接近零误差，历史模型的优势主要来自区分两端。逐档、逐段和接触足数分组均保存在 \texttt{errors.csv}。
+\sectiontitle{冻结估计器后重新训练}
+保持 balance 的奖励、噪声和 Critic。Actor 增加一个输入，其他结构不变。每步先给 47 维观测添加公共噪声，再更新历史并追加预测。历史只含当前和过去输入，包含前一动作。重置清空对应环境，重复读取同一步不推进窗口。估计器和归一化统计随策略检查点保存。
+
+种子 103 以 64 个环境短训 6 轮，再从零基 5 号检查点恢复 4 轮，累计步数由 9216 增至 15360。成熟窗口上的 MAE 分别为 1.309 和 1.282，远高于离线验证。三份正式策略使用不同初始化和连续随机摩擦，从头训练，各 500 轮。表~\ref{t:online} 统计整个训练期间的成熟窗口，包含早期探索。
+\begin{center}
+\captionof{table}{自适应策略训练过程中的在线误差与耗时}\label{t:online}
+\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrr}\toprule
+种子 & 有效帧 & 实时 MAE & 均值 MAE & 训练秒数\\\midrule
+\TrainRows
+\bottomrule\end{tabular*}\end{center}
+
+\page{03\quad 实验\quad 3.10}{把辨识精度和控制收益分别检验}
+以种子 87000 至 87009 复核三个摩擦档、两种观测条件、三个训练种子和三路策略，共 540 回合。表~\ref{t:friction} 报告两种噪声等权汇总的水平误差。原策略为 balance，实时与常数使用同一份 48 维策略权重。常数替换改变了输入分布，只用于检查依赖性。
+\begin{center}
+\captionof{table}{三档固定摩擦下的水平速度 RMSE，单位 m/s}\label{t:friction}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr}\toprule
+输入 & 0.4 & 0.9 & 1.4 & 总均值\\\midrule
+\FrictionRows
+\bottomrule\end{tabular*}\end{center}
+\FrictionText
+\sectiontitle{三场景独立复核}
+另以 88000 至 88009 在平地、侧推和上坡复核。增列 progress，使四路策略共享同一噪声和指令，得到 $4\times3\times3\times2\times10=720$ 回合。表~\ref{t:closed} 前三项误差使用平地漂移条件，恢复次数汇总两种噪声。
+\begin{center}
+\captionof{table}{新测试序列中的跟踪、姿态与扰动恢复}\label{t:closed}
+\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr}\toprule
+策略 & 水平 (m/s) & 方差 ($10^{-3}$) & 偏航 (rad/s) & 倾角 & 恢复\\\midrule
+\SceneRows
+\bottomrule\end{tabular*}\end{center}
+\DecisionText
+\take{选择规则要求实时组的三档平均水平误差同时低于原策略与常数组，平地漂移逐种子优于 progress，且两种噪声下各场景完成率及侧推恢复率均不降低。模型固定选种子 42 的终点。}

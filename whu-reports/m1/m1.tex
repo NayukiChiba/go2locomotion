@@ -1,0 +1,23 @@
+\input{shared/course}
+\topline{M1\quad 2026 年 12 月 3 日}{Go2 仿真环境与训练链路验证}
+\noindent\textbf{任务}\quad 在平地上训练 Unitree Go2 跟踪机身速度和偏航角速度。首轮只验证仿真重置、并行采样、策略更新和跨进程恢复，避免把工程故障带入长时间训练。
+\sectiontitle{01\quad 环境与接口}
+Google Colab 免费 Tesla T4，Python 3.13.16，CUDA 12.8，PyTorch 2.9.1，MuJoCo 与 MuJoCo-Warp 3.11.0，mjlab 1.6.0，RSL-RL 5.4.2。采用 Unitree 开源任务 Unitree-GO2-Flat（提交 f954f6e，Apache-2.0）。仿真每 5 ms 推进一步，连续四步保持同一动作，控制频率 50 Hz。
+
+用两个环境分别重置并执行五步零动作，再加载短训权重执行五步推理。策略观测为 $2\times47$，价值网络观测为 $2\times74$，动作是 $2\times12$ 个关节目标残差。所有推理动作均为有限数。
+\sectiontitle{02\quad 从检查点恢复}
+表~\ref{t:run} 记录种子 42 的两段训练。每轮 $64\times24=1536$ 个环境步，每轮执行 $5\times4=20$ 次 Adam 更新。第二段在新进程创建仿真器，加载网络、优化器和课程计数。
+\begin{center}
+\captionof{table}{PPO 跨进程恢复前后的累计进度}\label{t:run}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr}\toprule
+分段 & 累计轮数 & 环境步 & Adam 更新 & 权重文件\\\midrule
+首次训练 & 10 & 15\,360 & 200 & \texttt{model\_9.pt}\\
+恢复后 & 13 & 19\,968 & 260 & \texttt{model\_12.pt}\\\bottomrule
+\end{tabular*}
+\end{center}
+两段 TensorBoard 标量均有限。首次短训末次记录的平均回报为 $-4.27$，平均回合长度为 74.26 步，代理目标损失为 $-0.0245$。增量与三轮更新吻合。重建仿真器会改变后续采样轨迹，恢复检查只验证训练状态的连续性。
+\sectiontitle{03\quad 下一阶段}
+正式基线拟固定训练种子 42、43、44，并分别记录前进速度、偏航误差和提前终止率。回合能持续多久只能反映稳定性，还要核对指令和实际速度。若陀螺仪存在持续偏移，将分别考察回合内固定偏差和带相关时间的漂移。
+\take{复核入口见项目文档 M1 进展说明及归档 \texttt{m1-go2-f9be858-swanlab.tar.gz}。本页依据当时记录整理。}
+{\footnotesize \AI\par}
+\end{document}

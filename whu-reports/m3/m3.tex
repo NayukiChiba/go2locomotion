@@ -1,0 +1,18 @@
+\input{shared/course}
+\input{build/outcome}
+\topline{M3\quad 改进与消融}{Go2 速度跟踪与在线摩擦辨识实验}
+\sectiontitle{实验范围}
+本报告记录主实验、单项奖励消融、多场景回放与在线系统辨识。基线按 Unitree 的 Go2 任务和 mjlab 复现\cite{go2,mj}。沿用 RSL-RL 的近端策略优化实现\cite{rsl,ppo}，并参考并行运动训练\cite{rudin}、快速运动的课程设计\cite{rapid}与本体历史适应\cite{rma}。原模型读取角速度、重力方向、指令、步态相位、关节角与关节速度和前一步动作。48 维组只多读一项估计值。
+\sectiontitle{主要发现}
+在平地附加漂移条件下，组合方案相对基线把水平速度误差降低约 72\%。单加奖励的平地均值更优，但出现七次侧推恢复超时。三种子上单独加入时变漂移的收益方向不一致。偏航调权可以改善转向，同时提高动作变化量。
+\sectiontitle{新的辨识实验}
+三档足端摩擦经接触参数读回确认。使用 540 条配对采集轨迹训练和验证估计器。独立验证中的历史估计误差约 0.034，优于单帧和常数，随后用三种子从头训练并完成固定摩擦与三场景闭环复核。\Outcome
+\sectiontitle{复核}
+数据分为历史对照、主实验、辨识和闭环四部分。逐回合命令、权重和图表索引见最终报告附录及交付包。实验入口为 \texttt{python main.py study} 的各阶段。使用 \texttt{verify} 复核原始轨迹与清单。
+\take{\AI}
+\input{shared/methods}
+\input{shared/protocol}
+\input{shared/results}
+\input{shared/identification}
+\input{shared/conclusion}
+\end{document}

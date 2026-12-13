@@ -404,3 +404,9 @@ debug/
 release/
 
 uv.lock
+
+
+/outputs/runs/identification/*/
+/outputs/runs/identification/*.npz
+/outputs/runs/identification/*.log
+/outputs/runs/identification/gate-original.json

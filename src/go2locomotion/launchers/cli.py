@@ -10,6 +10,7 @@ from configs import paths, read_secret
 from go2locomotion.api import (
     PRESETS,
     check_policy,
+    download_experiments,
     export_policy,
     run_go2_baseline,
     run_go2_evaluation,
@@ -18,6 +19,7 @@ from go2locomotion.api import (
     run_go2_training,
     verify_study,
 )
+from go2locomotion.launchers.args.download import configure_download
 from go2locomotion.launchers.args.go2 import configure_go2
 from go2locomotion.launchers.args.play import configure_play
 from go2locomotion.launchers.args.study import (
@@ -65,6 +67,11 @@ def run_cli() -> None:
     train = commands.add_parser("train", help="单次训练，可选 baseline 或 improved")
     configure_train(train)
     train.set_defaults(handler=run_go2_training)
+    download = commands.add_parser(
+        "download", help="下载复核所需的权重、轨迹和 MuJoCo 回放模型"
+    )
+    configure_download(download)
+    download.set_defaults(handler=download_experiments)
     play = commands.add_parser("play", help="在 MuJoCo 窗口回放轨迹")
     configure_play(play)
     play.set_defaults(handler=run_go2_play)

@@ -29,20 +29,7 @@ python main.py play --scene slope --method baseline --seed 42 --sensor drift
 
 ### 新环境准备
 
-本机已有的模型和归档可以直接复用。新环境在仓库根目录执行以下命令，准备 [Unitree 的 Go2 XML 和网格](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/f954f6e28d214153a340e43e475853cbcc16df88/src/assets/robots/unitree_go2)，来源仓库采用 Apache-2.0 许可。
-
-```bash
-uv sync --extra play
-git init .cache/unitree
-git -C .cache/unitree sparse-checkout set src/assets/robots/unitree_go2
-git -C .cache/unitree fetch --depth=1 --filter=blob:none https://github.com/unitreerobotics/unitree_rl_mjlab.git f954f6e28d214153a340e43e475853cbcc16df88
-git -C .cache/unitree checkout --detach FETCH_HEAD
-mkdir -p .cache/unitree_go2
-cp -R .cache/unitree/src/assets/robots/unitree_go2/xmls .cache/unitree_go2/
-cp .cache/unitree/LICENSE .cache/unitree_go2/
-```
-
-从 Drive 的 `MyDrive/go2locomotion/outputs/go2study-m3-20261213-01/main42/` 取回 `episodes.csv`、`level.npz`、`slope.npz`，放入 `outputs/runs/go2study-m3-20261213-01/raw/main42/`。种子 43、44 分别使用 `main43`、`main44`。原始轨迹和模型资产在本地保留，Git 中的 `SHA256SUMS` 用于校验归档。程序按清单核验所选文件并检查回合与关节顺序。
+在新克隆的项目中，按[本地复核](../project/reproduction.md#在-cpu-上核对实验结果)安装依赖并运行 `python main.py download`。同一命令会下载仿真轨迹和 [Unitree Go2 模型](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/f954f6e28d214153a340e43e475853cbcc16df88/src/assets/robots/unitree_go2)，包含 Apache-2.0 许可证。已有完整实验数据时会补齐缺失的回放资产。
 
 ## 六组配对复核 {#ablation}
 

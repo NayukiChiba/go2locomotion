@@ -2,7 +2,31 @@
 
 基于 MuJoCo、mjlab 和 PPO 的 Unitree Go2 四足机器人速度跟踪项目。可训练单个策略，批量比较奖励和传感器噪声设置，回放轨迹并导出 TorchScript 模型。
 
-## 快速启动
+## 本地复核与回放
+
+Mac 或 Linux 上无需训练 GPU。首次使用先安装 [uv](https://docs.astral.sh/uv/)，在项目根目录运行。
+
+```bash
+uv sync --extra course --extra play
+source .venv/bin/activate
+python main.py download
+python main.py verify
+python main.py play
+```
+
+`download` 从 [GitHub Release](https://github.com/NayukiChiba/go2locomotion/releases/tag/reproduction-v1) 下载约 448 MiB 的权重、日志、轨迹和 Go2 模型，校验后放入 `outputs/` 和 `.cache/unitree_go2/`。文件齐全时跳过下载，内容冲突时保留本地文件。重复复核或回放只需运行最后两条命令。
+
+`verify` 从原始记录复算指标。`play` 在 MuJoCo 中打开侧推场景，空格暂停或继续，关闭窗口退出。也可以指定场景和方法。
+
+```bash
+python main.py play --scene flat
+python main.py play --scene push --at 5.3
+python main.py play --scene slope --method baseline --seed 42
+```
+
+模型位于 `outputs/course/model/actor.jit`，用法见[加载策略](docs/project/policy.md)。[离线安装与复核结果](docs/project/reproduction.md#在-cpu-上核对实验结果)。
+
+## GPU 快速启动
 
 从仓库根目录用 Bash 运行。训练环境已准备好时，以下命令依次检查仿真、短训 10 轮并评估最近完成的策略。
 
@@ -14,7 +38,7 @@ python main.py eval
 
 Linux 上的仿真默认使用 EGL 和两个 OpenMP 线程。程序启动时会提示当前设置。训练日志默认保存在本地，无需登录 SwanLab。
 
-首次使用请先[安装训练环境](#安装训练环境)。已有权重和轨迹可直接[加载模型与回放](#本地复核与回放)。运行 `python main.py --help` 或 `python main.py ablation --help` 查看参数。
+首次使用请先[安装训练环境](#安装训练环境)。运行 `python main.py --help` 或 `python main.py ablation --help` 查看参数。
 
 ## 安装训练环境
 
@@ -81,41 +105,9 @@ python main.py adaptive smoke
 
 `outputs/runs/adaptive/selection.json` 记录入选策略，`exported/` 保存模型与独立仿真结果。自定义目录、指定权重和断点恢复见[运行与复现](docs/project/reproduction.md)。
 
-## 本地复核与回放
+## 复测归档策略
 
-在完整实验归档的解压目录执行。Git 仓库只含代码、配置、图表和汇总，缺少原始轨迹与权重时无法执行完整复核。
-
-```bash
-shasum -a 256 -c SHA256SUMS
-uv sync --extra course --extra play
-source .venv/bin/activate
-python main.py --help
-python main.py verify
-```
-
-读取导出的策略，检查 47 维输入和 12 维输出。
-
-```bash
-python - <<'PY'
-import torch
-actor = torch.jit.load("model/actor.jit", map_location="cpu").eval()
-with torch.inference_mode():
-    print(actor(torch.zeros(1, 47)).shape)
-PY
-```
-
-首次回放先[安装 Go2 模型资产](docs/deployment/go2study.md#新环境准备)。Mac 可直接播放已有姿态，空格暂停或继续，关闭窗口退出。
-
-```bash
-python main.py play
-python main.py play --scene flat
-python main.py play --scene push --at 5.3
-python main.py play --scene slope --method baseline --seed 42
-```
-
-### 复测归档策略
-
-在完整实验归档中，`export` 在 CPU 上重新导出入选模型，`smoke` 使用 GPU 运行独立仿真回合。复测结果写入 `outputs/course/recheck/model/`，保留冻结文件。新训练的自适应实验使用上面的 `adaptive export` 和 `adaptive smoke`。
+下载完成后，`export` 在 CPU 上重新导出入选模型，`smoke` 使用 GPU 运行独立仿真回合。复测结果写入 `outputs/course/recheck/model/`，保留冻结文件。新训练的自适应实验使用上面的 `adaptive export` 和 `adaptive smoke`。
 
 ```bash
 python main.py export

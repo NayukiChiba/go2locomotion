@@ -2,22 +2,29 @@
 
 以下命令从项目根目录执行。Mac 可以复核数据、加载策略和回放轨迹。正式仿真、策略重训和独立控制回合使用 Linux、CUDA 与 EGL。已完成的正式实验使用 Google Colab T4。
 
-## 先判断手上有哪些文件
-
-| 材料 | 可以做什么 | 还需什么 |
-| --- | --- | --- |
-| Git 仓库 | 查看图表、检查实现、运行单元测试 | 复算逐帧指标需要完整轨迹，推理需要权重 |
-| 解压后的完整实验归档 | 校验文件、复算指标、加载已导出的策略 | 原生回放需安装 Go2 模型资产，运行控制回合需 GPU |
-| 新的训练环境 | 从头训练、评估自己的策略 | 安装固定版本依赖，设置独立日志和权重目录 |
-
 ## 在 CPU 上核对实验结果
 
-在刚解压的实验归档根目录运行。第一步比对压缩包内清单，后续步骤使用项目的实验校验逻辑。
+新克隆的仓库运行以下命令即可复现已有实验的指标。下载和回放都无需登录 Google Drive 或 SwanLab。
 
 ```bash
-shasum -a 256 -c SHA256SUMS
 uv sync --extra course --extra play
 source .venv/bin/activate
+python main.py download
+python main.py verify
+```
+
+数据包约 448 MiB，请为下载和解压预留至少 1.1 GiB 空间。程序从固定版本 [reproduction-v1](https://github.com/NayukiChiba/go2locomotion/releases/tag/reproduction-v1) 获取压缩包。它依据 `outputs/runs/reproduction.json` 核对压缩包和每个文件的 SHA-256。缺失的文件会补齐，已存在且内容不同的文件会保留并提示处理。全部 218 个文件通过检查后，再次执行无需联网。
+
+| 位置 | 文件用途 |
+| --- | --- |
+| `outputs/runs/` | 训练权重、日志、仿真轨迹、摩擦辨识数据与闭环记录 |
+| `outputs/course/model/` | 入选策略、归一化参数和独立回合记录 |
+| `.cache/unitree_go2/` | MuJoCo 回放所需 XML、网格与许可证 |
+
+如需离线安装，先在联网机器下载 [go2-reproduction-v1.zip](https://github.com/NayukiChiba/go2locomotion/releases/download/reproduction-v1/go2-reproduction-v1.zip)，将文件复制到已安装依赖的项目目录，再运行以下命令。
+
+```bash
+python main.py download --file go2-reproduction-v1.zip
 python main.py verify
 ```
 
@@ -25,7 +32,7 @@ python main.py verify
 
 ## 在 Mac 上查看侧推
 
-按[首次准备模型资产](../deployment/go2study.md#新环境准备)安装 XML 和网格。完整包已有轨迹，无需再次从 Drive 下载。用以下命令从侧推后 0.3 秒暂停开始，空格控制播放。
+下载完成后即可回放。用以下命令从侧推后 0.3 秒暂停开始，空格控制播放。
 
 ```bash
 python main.py play --scene push --at 5.3
@@ -111,7 +118,7 @@ python main.py adaptive smoke
 
 ## 已冻结实验的导出与复核
 
-以下命令用于完整归档。默认从 `outputs/runs/identification/selection.json` 读取入选策略。`export` 可在 CPU 上执行，`smoke` 需要 GPU 仿真环境。顶部的 `verify` 命令复核整套冻结数据，`ablation verify` 只复算当前消融实验。
+以下命令使用下载后的归档。默认从 `outputs/runs/identification/selection.json` 读取入选策略。`export` 可在 CPU 上执行，`smoke` 需要 GPU 仿真环境。顶部的 `verify` 命令复核整套冻结数据，`ablation verify` 只复算当前消融实验。
 
 ```bash
 python main.py export

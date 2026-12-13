@@ -1,6 +1,6 @@
 # 最终策略的输入与输出
 
-默认导出的策略为 `progress42` 的第 499 号检查点。原始文件 `model_499.pt` 可用于加载训练状态，`actor.jit` 用于确定性推理并包含观测标准化。两者在实验归档的 `model/` 和 `outputs/course/model/` 中有相同副本。最终策略无需摩擦估计器或多个策略间的切换逻辑。
+默认导出的策略为 `progress42` 的第 499 号检查点。原始文件 `model_499.pt` 可用于加载训练状态，`actor.jit` 用于确定性推理并包含观测标准化。运行 `python main.py download` 后可从 `outputs/course/model/` 加载。最终策略无需摩擦估计器或多个策略间的切换逻辑。
 
 ## 观测布局 {#observations}
 
@@ -25,7 +25,7 @@ Actor 接收带观测噪声的输入。训练时 Critic 还可见机身线速度
 ```python
 import torch
 
-actor = torch.jit.load("model/actor.jit", map_location="cpu").eval()
+actor = torch.jit.load("outputs/course/model/actor.jit", map_location="cpu").eval()
 with torch.inference_mode():
     actions = actor(torch.zeros(1, 47, dtype=torch.float32))
 assert actions.shape == (1, 12)

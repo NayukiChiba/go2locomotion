@@ -37,6 +37,7 @@ def run_go2_training(
     swanlab_mode: str | None = None,
     model_output: Path | None = None,
     checkpoint_backup: Path | None = None,
+    estimator: Path | None = None,
 ) -> None:
     """通过公开接口执行一次 PPO 训练或断点恢复。
 
@@ -53,6 +54,7 @@ def run_go2_training(
         mode: 策略观测的陀螺仪噪声模式。
         action_rate_factor: 默认动作变化惩罚的倍率。
         swanlab_mode: 日志模式，未指定时读取 SwanLab 模块配置。
+        estimator: 可选的冻结摩擦估计器。
         checkpoint_backup: 批次训练可选的持久化检查点备份目录。
         model_output: 可选的独立检查点目录。标准日志目录可自动匹配模型目录。
     """
@@ -137,5 +139,7 @@ def run_go2_training(
         mode=tracking_mode,
     )
     print("Go2 训练环境检查通过", file=sys.stderr, flush=True)
-    result = train_go2(run, train=partial(train_mjlab_go2, tracking=tracking))
+    result = train_go2(
+        run, train=partial(train_mjlab_go2, tracking=tracking, estimator=estimator)
+    )
     print(json.dumps(result, indent=2, ensure_ascii=False))

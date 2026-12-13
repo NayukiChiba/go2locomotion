@@ -20,6 +20,8 @@ def configure_study(parser: argparse.ArgumentParser) -> None:
     """为每个实验阶段仅注册可用选项。"""
     stages = parser.add_subparsers(dest="stage", required=True)
     for name, help_text in (
+        ("collect", "采集配对摩擦轨迹"),
+        ("identify", "训练并独立验证摩擦估计器"),
         ("prepare", "按校验清单导入 M3 复用的 15 份旧模型"),
         ("run", "完整训练、评估、汇总与回放"),
         ("audit", "审计陀螺仪零偏"),
@@ -38,7 +40,7 @@ def configure_study(parser: argparse.ArgumentParser) -> None:
         )
         command.add_argument(
             "--protocol",
-            choices=("legacy", "m3"),
+            choices=("legacy", "m3", "adaptive"),
             default=argparse.SUPPRESS,
             help="覆盖配置中的实验协议",
         )

@@ -1,10 +1,20 @@
-"""课程项目的统一启动入口。"""
+"""Go2 项目的统一启动入口。"""
 
-from go2locomotion.launchers.cli import run_cli
+import sys
+from pathlib import Path
 
 
 def main() -> None:
-    """启动项目命令行。"""
+    """环境准备只依赖标准库，其他命令使用已安装的项目。"""
+    if sys.argv[1:2] == ["setup"]:
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+        from go2locomotion.launchers.setup import run_setup
+
+        run_setup(sys.argv[2:])
+        return
+
+    from go2locomotion.launchers.cli import run_cli
+
     run_cli()
 
 

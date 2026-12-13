@@ -1,23 +1,19 @@
 # Go2 速度跟踪实验
 
-在仓库根目录运行。训练、评估和渲染需要 Linux、CUDA、EGL、FFmpeg 与 Python 3.13。使用全新的虚拟环境，沿用[项目的 Colab 配置](./colab/robot-training.md)。本次 T4 的安装命令如下。
+在仓库根目录安装训练环境。正式训练和评估使用 Linux、CUDA 和 EGL，渲染视频还需要 FFmpeg。版本和依赖约束统一维护在 `pyproject.toml`。
 
 ```bash
-uv venv --python 3.13 /content/env
-source /content/env/bin/activate
-echo protobuf==6.33.6 > /content/go2-constraints.txt
-uv --no-config pip install --python /content/env/bin/python --torch-backend cu128 \
-  --overrides /content/go2-constraints.txt -e . \
-  'unitree-rl-mjlab @ git+https://github.com/unitreerobotics/unitree_rl_mjlab.git@f954f6e28d214153a340e43e475853cbcc16df88' \
-  mjlab==1.6.0 torch==2.9.1 rsl-rl-lib==5.4.2 mujoco==3.11.0 \
-  mujoco-warp==3.11.0 warp-lang==1.19.0 matplotlib==3.11.2 swanlab==0.10.7
+uv run --no-project main.py setup
+source .venv/bin/activate
 ```
+
+先确认安装器检测到 NVIDIA GPU 并通过 CUDA 检查。平台限制与镜像回退顺序见[自动安装说明](../project/reproduction.md#自动安装与平台限制)。
 
 要复现 12 月 12 日的旧批次，运行 `python main.py study run`，依次执行传感器审计、训练、评估、统计、绘图和回放。默认工作目录为 `outputs/runs/go2study/raw/`，主实验与补充试验分别写入 `results/` 和 `holdout/`。使用独立空目录复跑。训练阶段会跳过有完整清单和权重的训练，遇到不完整记录则退出。批量评估复用已通过检查的回合表，单次评估要求新目录。重跑前请保留原始目录以免混合不同版本。实验默认写入离线 SwanLab 和 TensorBoard，项目密钥无需上传到 Colab。
 
 ## 在 Mac 上回放主批次轨迹 {#play}
 
-在已经准备好模型和轨迹的项目目录运行 `uv run --extra play python main.py play`。已激活带 `play` 依赖的虚拟环境时，可直接运行 `python main.py play`。macOS 启动器会自动切换到同一环境的 `mjpython`。默认播放侧推测试，20 秒后循环。按空格暂停或继续，鼠标拖动旋转视角，滚轮缩放，关闭窗口结束。
+下载实验文件并激活虚拟环境后运行 `python main.py play`。macOS 启动器会自动切换到同一环境的 `mjpython`。默认播放侧推测试，20 秒后循环。按空格暂停或继续，鼠标拖动旋转视角，滚轮缩放，关闭窗口结束。
 
 ```bash
 python main.py play --scene flat

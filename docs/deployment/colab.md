@@ -13,12 +13,13 @@ nvidia-smi
 cd /content
 git clone https://github.com/NayukiChiba/go2locomotion.git
 cd go2locomotion
+uv run --no-project main.py setup
 ```
 
 完成依赖安装后，在同一终端运行以下命令。
 
 ```bash
-source /content/env/bin/activate
+source .venv/bin/activate
 python main.py go2
 python main.py train --experiment go2_gpu_smoke
 python main.py train improved

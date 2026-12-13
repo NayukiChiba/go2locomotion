@@ -25,6 +25,7 @@ def _frozen_files(index: Path):
             path = Path(name)
             require(
                 name == "pyproject.toml"
+                or (name == "main.py" and name in files and checksum is not None)
                 or (
                     path.is_relative_to("src")
                     and ".." not in path.parts

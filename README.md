@@ -2,13 +2,39 @@
 
 基于 MuJoCo、mjlab 和 PPO 的 Unitree Go2 四足机器人速度跟踪项目。可训练单个策略，批量比较奖励和传感器噪声设置，回放轨迹并导出 TorchScript 模型。
 
-## 本地复核与回放
+## 安装
 
-Mac 或 Linux 上无需训练 GPU。首次使用先安装 [uv](https://docs.astral.sh/uv/)，在项目根目录运行。
+安装 [uv](https://docs.astral.sh/uv/) 和 Git，进入仓库根目录。
 
 ```bash
-uv sync --extra course --extra play
-source .venv/bin/activate
+git clone https://github.com/NayukiChiba/go2locomotion.git
+cd go2locomotion
+```
+
+**只想复核、绘图和回放**，运行一条命令即可安装依赖。
+
+```bash
+uv sync
+```
+
+**准备训练或不确定机器支持什么**，直接运行下面的自动安装命令。无需提前创建虚拟环境或运行 `uv sync`。
+
+```bash
+uv run --no-project main.py setup
+```
+
+程序会检测系统、架构与驱动，安装后检查 PyTorch 和 MuJoCo，说明本机可用的功能。已安装 Python 3.9 或更新版本时也可用 `python main.py setup`。两种方式均使用项目下的 `.venv`。
+
+| 环境 | 可用功能 |
+| --- | --- |
+| macOS Apple Silicon、Windows x64、无 CUDA 的 Linux x64 | 下载、复核、绘图、模型导出与桌面回放 |
+| [本地 Linux x64 NVIDIA GPU](docs/deployment/local-gpu.md) 或 [Google Colab GPU](docs/deployment/colab.md) | 驱动报告支持 CUDA 12.8 或更新版本时，自动安装训练和评估依赖。无图形桌面时不能直接开回放窗口 |
+
+安装后，macOS 和 Linux 运行 `source .venv/bin/activate`，Windows PowerShell 运行 `.\.venv\Scripts\Activate.ps1`。新终端只需重新激活环境。GPU 环境中直接用 `python main.py` 运行命令，普通 `uv sync` 会切回本地复核环境。
+
+## 本地复核与回放
+
+```bash
 python main.py download
 python main.py verify
 python main.py play
@@ -28,7 +54,7 @@ python main.py play --scene slope --method baseline --seed 42
 
 ## GPU 快速启动
 
-从仓库根目录用 Bash 运行。训练环境已准备好时，以下命令依次检查仿真、短训 10 轮并评估最近完成的策略。
+使用自动安装命令准备好训练环境后，以下命令依次检查仿真、短训 10 轮并评估最近完成的策略。
 
 ```bash
 python main.py go2
@@ -38,32 +64,7 @@ python main.py eval
 
 Linux 上的仿真默认使用 EGL 和两个 OpenMP 线程。程序启动时会提示当前设置。训练日志默认保存在本地，无需登录 SwanLab。
 
-首次使用请先[安装训练环境](#安装训练环境)。运行 `python main.py --help` 或 `python main.py ablation --help` 查看参数。
-
-## 安装训练环境
-
-| 环境 | 开始前 | 保存方式 |
-| --- | --- | --- |
-| [Google Colab](docs/deployment/colab.md) | 选择 GPU 运行时，在远端终端进入 `/content` | 长训前挂载 Drive，按[分段归档说明](docs/deployment/go2study.md#ablation)备份 |
-| [本地 NVIDIA GPU](docs/deployment/local-gpu.md) | 在 Linux 上配置 NVIDIA 驱动和 EGL，运行 `nvidia-smi` | 日志和检查点保存在本地 `outputs/` |
-
-两种环境共用下面的安装命令。需要 Git 和 uv，使用 Python 3.13 新建虚拟环境。已有仓库时跳过克隆并进入项目目录。
-
-```bash
-git clone https://github.com/NayukiChiba/go2locomotion.git
-cd go2locomotion
-uv venv --python 3.13
-source .venv/bin/activate
-printf 'protobuf==6.33.6\n' > /tmp/go2-constraints.txt
-uv --no-config pip install --torch-backend cu128 --overrides /tmp/go2-constraints.txt -e . \
-  'unitree-rl-mjlab @ git+https://github.com/unitreerobotics/unitree_rl_mjlab.git@f954f6e28d214153a340e43e475853cbcc16df88' \
-  mjlab==1.6.0 torch==2.9.1 rsl-rl-lib==5.4.2 mujoco==3.11.0 \
-  mujoco-warp==3.11.0 warp-lang==1.19.0 matplotlib==3.11.2 swanlab==0.10.7
-python main.py go2
-python main.py train --experiment go2_gpu_smoke
-```
-
-最后一条命令只用两个环境做一轮 GPU 检查。新终端只需重新激活虚拟环境。
+只想确认 GPU 能否完成一次更新，可运行 `python main.py train --experiment go2_gpu_smoke`。该配置仅用两个并行环境。更多选项见 `python main.py --help`。
 
 ## 基线与改进实验
 

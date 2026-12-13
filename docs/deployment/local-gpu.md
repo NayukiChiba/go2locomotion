@@ -10,19 +10,15 @@
 nvidia-smi
 git clone https://github.com/NayukiChiba/go2locomotion.git
 cd go2locomotion
-uv venv --python 3.13
-source .venv/bin/activate
 ```
 
-## 2　安装训练依赖
+## 2　自动安装依赖
 
 ```bash
-printf 'protobuf==6.33.6\n' > /tmp/go2-constraints.txt
-uv --no-config pip install --torch-backend cu128 --overrides /tmp/go2-constraints.txt -e . \
-  'unitree-rl-mjlab @ git+https://github.com/unitreerobotics/unitree_rl_mjlab.git@f954f6e28d214153a340e43e475853cbcc16df88' \
-  mjlab==1.6.0 torch==2.9.1 rsl-rl-lib==5.4.2 mujoco==3.11.0 \
-  mujoco-warp==3.11.0 warp-lang==1.19.0 matplotlib==3.11.2 swanlab==0.10.7
+uv run --no-project main.py setup
 ```
+
+程序检测 Linux x64 与 NVIDIA 驱动，在 `.venv` 中安装匹配的环境。确认终端显示 GPU 名称和 CUDA 检查结果。若只安装了 CPU 依赖，先查看[平台限制与安装源](../project/reproduction.md#自动安装与平台限制)。
 
 ## 3　验证 CUDA 与仿真
 

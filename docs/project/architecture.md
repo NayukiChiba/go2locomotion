@@ -44,14 +44,14 @@
 
 标准训练把日志写入 `outputs/runs/<运行名>/`，权重写入 `outputs/model/<运行名>/`。批量研究按协议保存 `raw/<试验名>/` 下的模型和清单。`outputs/figures/<批次>/` 保存由轨迹计算的表格及截图。`outputs/course/model/` 保存入选策略的导出副本。
 
-`outputs/runs/identification/freeze.json` 为最初冻结的文件清单。`source-revision.json` 记录源文件和项目依赖的差异并绑定原清单摘要。原始轨迹、权重和配置继续按冻结摘要核验。通用 GPU 短训配置仅更改文件名，原始清单可在 `experiments-freeze-20270103` 标签查看。
+`outputs/runs/identification/freeze.json` 为最初冻结的文件清单。`source-revision.json` 记录入口、模块源码和项目依赖的差异并绑定原清单摘要。原始轨迹、权重和配置继续按冻结摘要核验。通用 GPU 短训配置仅更改文件名，原始清单可在 `experiments-freeze-20270103` 标签查看。
 
 ## 开发验证
 
 在仓库根目录安装依赖后运行以下命令。文档使用 Node.js 22 或更新版本。
 
 ```bash
-uv sync --extra course --extra play
+uv sync
 source .venv/bin/activate
 ruff check .
 ruff format --check .

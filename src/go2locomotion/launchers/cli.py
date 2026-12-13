@@ -61,6 +61,7 @@ def run_cli() -> None:
     """解析命令行并运行对应的应用操作。"""
     parser = argparse.ArgumentParser(description="Unitree Go2 速度跟踪与策略评估")
     commands = parser.add_subparsers(dest="command")
+    commands.add_parser("setup", help="检测平台和 CUDA，自动安装可用依赖")
     go2 = commands.add_parser("go2", help="验证 Go2 基线")
     configure_go2(go2)
     go2.set_defaults(handler=run_go2_baseline)
@@ -102,6 +103,11 @@ def run_cli() -> None:
     )
     args = parser.parse_args()
 
+    if args.command == "setup":
+        from go2locomotion.launchers.setup import run_setup
+
+        run_setup([])
+        return
     if args.command is None:
         parser.print_help()
         return
@@ -115,7 +121,7 @@ def run_cli() -> None:
             # macOS 的原生查看器需要在主线程运行，保留当前虚拟环境和参数。
             launcher = Path(sys.executable).with_name("mjpython")
             if not launcher.is_file():
-                raise RuntimeError("请先运行 uv sync --extra play")
+                raise RuntimeError("请先运行 uv sync")
             os.execv(str(launcher), [str(launcher), *sys.argv])
         options = vars(args).copy()
         handler = options.pop("handler")
@@ -136,10 +142,10 @@ def run_cli() -> None:
             raise
     except ImportError as exc:
         if args.command == "play":
-            parser.exit(1, f"回放缺少依赖 {exc}，请运行 uv sync --extra play\n")
+            parser.exit(1, f"回放缺少依赖 {exc}，请运行 uv sync\n")
         parser.exit(
             1,
-            f"Go2 仿真环境缺少依赖：{exc}。请查看 docs/deployment/colab/robot-training.md\n",
+            f"Go2 仿真环境缺少依赖：{exc}。请先运行 uv run --no-project main.py setup 检查本机训练条件\n",
         )
     except (OSError, RuntimeError, ValueError) as exc:
         parser.exit(1, f"Go2 运行失败：{exc}\n")

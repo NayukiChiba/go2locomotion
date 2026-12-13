@@ -4,14 +4,16 @@
 
 ## 在 CPU 上核对实验结果
 
-新克隆的仓库运行以下命令即可复现已有实验的指标。下载和回放都无需登录 Google Drive 或 SwanLab。
+新克隆的仓库在 macOS 或 Linux 运行以下命令即可复现已有实验的指标。下载和回放都无需登录 Google Drive 或 SwanLab。
 
 ```bash
-uv sync --extra course --extra play
+uv sync
 source .venv/bin/activate
 python main.py download
 python main.py verify
 ```
+
+Windows PowerShell 将激活命令改为 `.\.venv\Scripts\Activate.ps1`，其余命令相同。
 
 数据包约 448 MiB，请为下载和解压预留至少 1.1 GiB 空间。程序从固定版本 [reproduction-v1](https://github.com/NayukiChiba/go2locomotion/releases/tag/reproduction-v1) 获取压缩包。它依据 `outputs/runs/reproduction.json` 核对压缩包和每个文件的 SHA-256。缺失的文件会补齐，已存在且内容不同的文件会保留并提示处理。全部 218 个文件通过检查后，再次执行无需联网。
 
@@ -39,6 +41,19 @@ python main.py play --scene push --at 5.3
 ```
 
 `play` 按时间还原 10 Hz 的姿态记录，适合观察动作。`smoke` 在独立环境逐控制步推理，适合核对导出策略。两者用途不同。
+
+## 自动安装与平台限制
+
+安装 uv 和 Git 后，在仓库根目录运行下列命令。它也适用于没有预装 Python 3.13 的系统。
+
+```bash
+uv run --no-project main.py setup
+```
+
+- 安装器先读取 `pyproject.toml` 中的依赖和下载源。默认先用 PyPI，失败后尝试清华镜像。已有 uv 默认索引设置时优先使用该设置。PyTorch 使用官方 CPU 或 CUDA 源，Unitree 使用固定的 Git 提交。更换 PyPI 镜像不能解决 GitHub 或 PyTorch 下载站不可达的问题。
+- macOS Apple Silicon 和 Windows x64 使用本地复核环境。当前锁定的 PyTorch 版本不提供 Intel Mac 构建。项目的训练后端依赖 CUDA，不能用 Apple MPS 代替。Windows 用户训练时请使用 Linux 或 Colab。
+- Linux x64 的自动安装器读取 `nvidia-smi` 报告的 CUDA 支持上限。达到 12.8 时选择 cu128 并实际分配 CUDA 张量，驱动缺失或版本偏低时只安装复核依赖。仅需本地复核可用 `setup --cpu`。驱动、EGL 和视频导出所需的 FFmpeg 需由操作系统提供。
+- GPU 安装后请使用激活环境中的 Python。普通 `uv sync` 和自动同步项目的 `uv run` 会恢复基础依赖。需要重新安装训练依赖时再执行自动安装命令。
 
 ## 在 GPU 上训练和评估
 

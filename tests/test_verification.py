@@ -14,16 +14,20 @@ def test_source_revision_only_updates_code(tmp_path):
     from go2locomotion.infrastructure.verification import _frozen_files
 
     index = tmp_path / "freeze.json"
-    original = {"src/old.py": "old", "model.pt": "weights"}
+    original = {"main.py": "base", "src/old.py": "old", "model.pt": "weights"}
     index.write_text(json.dumps({"files": original}))
     assert _frozen_files(index) == original
     revision = tmp_path / "source-revision.json"
     changes = {
         "base_sha256": hashlib.sha256(index.read_bytes()).hexdigest(),
-        "files": {"src/old.py": None, "src/new.py": "new"},
+        "files": {"main.py": "cli", "src/old.py": None, "src/new.py": "new"},
     }
     revision.write_text(json.dumps(changes))
-    assert _frozen_files(index) == {"src/new.py": "new", "model.pt": "weights"}
+    assert _frozen_files(index) == {
+        "main.py": "cli",
+        "src/new.py": "new",
+        "model.pt": "weights",
+    }
     changes["files"]["model.pt"] = "changed"
     revision.write_text(json.dumps(changes))
     with pytest.raises(ValueError, match="非源码"):

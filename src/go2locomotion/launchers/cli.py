@@ -6,12 +6,14 @@ import sys
 from pathlib import Path
 
 from go2locomotion.api import (
-    deliver,
+    check_policy,
+    export_policy,
     run_go2_baseline,
     run_go2_evaluation,
     run_go2_play,
     run_go2_study,
     run_go2_training,
+    verify_study,
 )
 from go2locomotion.launchers.args.go2 import configure_go2
 from go2locomotion.launchers.args.play import configure_play
@@ -40,17 +42,18 @@ def run_cli() -> None:
     )
     configure_evaluation(evaluation)
     evaluation.set_defaults(handler=run_go2_evaluation)
-    for action, description in (
-        ("export", "导出入选策略、归一化器和推理说明"),
-        ("smoke", "在独立 Go2 仿真中逐步比对 JIT 和原策略"),
-        ("report", "编译并检查课程 PDF"),
-        ("verify", "复算实验、核对权重与交付清单"),
-        ("freeze", "校验并冻结全部实验数据"),
-        ("package", "复核冻结记录并打包课程交付物"),
-    ):
-        commands.add_parser(action, help=description).set_defaults(
-            handler=deliver, action=action
-        )
+    commands.add_parser("export", help="导出入选策略与归一化器").set_defaults(
+        handler=export_policy
+    )
+    commands.add_parser(
+        "smoke", help="在独立 Go2 仿真中比对 JIT 和原策略"
+    ).set_defaults(handler=check_policy)
+    commands.add_parser("verify", help="复算实验并核对冻结数据与权重").set_defaults(
+        handler=verify_study
+    )
+    commands.add_parser("freeze", help="校验并冻结全部实验数据").set_defaults(
+        handler=verify_study, freeze=True
+    )
     args = parser.parse_args()
 
     if args.command is None:

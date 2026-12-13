@@ -1,5 +1,6 @@
 """组合 Go2 对照实验的配置、存储、训练与评估后端。"""
 
+import json
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -304,3 +305,37 @@ def _adaptive_worker(output, seed, envs, iters, resume, estimator, backup):
         swanlab_mode="offline",
     )
     run_worker(task, output.with_suffix(".log"))
+
+
+def export_policy() -> None:
+    """导出已通过对照实验选择的策略。"""
+    from go2locomotion.infrastructure.portable import export_policy as export
+
+    root = paths.runs_dir / "identification"
+    selected = json.loads((root / "selection.json").read_text())["selected"]
+    if selected not in ("progress", "adaptive"):
+        raise ValueError("未知的候选模型")
+    folder = (
+        root if selected == "adaptive" else paths.runs_dir / config.play.batch / "raw"
+    )
+    export(folder / f"{selected}42" / "model_499.pt", paths.output_dir / "course/model")
+
+
+def check_policy() -> None:
+    """在独立环境中比对原始策略与导出策略。"""
+    from go2locomotion.infrastructure.smoke import smoke
+
+    smoke(paths.output_dir / "course/model")
+
+
+def verify_study(*, freeze: bool = False) -> None:
+    """复核所有实验。首次设置 freeze 时创建冻结清单。"""
+    from go2locomotion.infrastructure.verification import verify_experiments
+
+    verify_experiments(
+        paths.config_dir.parent,
+        paths.output_dir / "course",
+        config.play.batch,
+        config.m3_reference,
+        freeze=freeze,
+    )

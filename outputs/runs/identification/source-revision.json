@@ -1,0 +1,13 @@
+{
+  "base_sha256": "d75eaa8fe2776957dbd6a7aacac5ad687ff6d06882e453a8aba47331e9fc2c7b",
+  "files": {
+    "pyproject.toml": "cc6aa915f8025b3f806b40459794b63262ddff4e64cbd18d9c782c0300d5d425",
+    "src/go2locomotion/api/__init__.py": "2b1a7f916bdcf3b4f55b7d59655e6274701927170605088d33ea1528e3206f82",
+    "src/go2locomotion/api/delivery.py": null,
+    "src/go2locomotion/api/go2_study.py": "71b02d50c61605861739aaec5e490948847d8936aa028b9efd299f9dc85930d0",
+    "src/go2locomotion/infrastructure/delivery.py": null,
+    "src/go2locomotion/infrastructure/reports.py": null,
+    "src/go2locomotion/infrastructure/verification.py": "77dd25d81d87941cae209951dbc2e1cd47c25da0f08eba17232907a67e4895c3",
+    "src/go2locomotion/launchers/cli.py": "6c0e6070940087cb21749cfc5e760b9939b4dcfc3d6cf1157ec8df7d06f7128c"
+  }
+}

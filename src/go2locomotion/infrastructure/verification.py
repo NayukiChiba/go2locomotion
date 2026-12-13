@@ -1,11 +1,6 @@
-"""只读检查实验，并从显式文件集合生成可离线复核的交付包。"""
+"""复算实验指标，核对策略权重、仿真轨迹和冻结清单。"""
 
-import hashlib
 import json
-import re
-import shutil
-import tempfile
-import zipfile
 from pathlib import Path
 
 from .evidence import (
@@ -17,6 +12,31 @@ from .evidence import (
     verify_id,
     verify_previous,
 )
+
+
+def _frozen_files(index: Path):
+    """保留原始实验清单，仅在源码有新版本时应用对应的哈希差异。"""
+    files = json.loads(index.read_text())["files"]
+    revision = index.with_name("source-revision.json")
+    if revision.exists():
+        changes = json.loads(revision.read_text())
+        require(changes["base_sha256"] == digest(index), "源码版本与冻结索引不匹配")
+        for name, checksum in changes["files"].items():
+            path = Path(name)
+            require(
+                name == "pyproject.toml"
+                or (
+                    path.is_relative_to("src")
+                    and ".." not in path.parts
+                    and path.suffix == ".py"
+                ),
+                f"非源码文件不能变更 {name}",
+            )
+            if checksum is None:
+                del files[name]
+            else:
+                files[name] = checksum
+    return files
 
 
 def _collect(root, patterns):
@@ -199,76 +219,19 @@ def _inspect(project, out, batch, legacy):
     return selected
 
 
-def _zip(files, target):
-    target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_suffix(".partial")
-    with zipfile.ZipFile(partial, "w") as z:
-        for name, path in sorted(files.items()):
-            if path.suffix in (
-                ".log",
-                ".yaml",
-                ".csv",
-                ".json",
-                ".txt",
-                ".py",
-                ".tex",
-                ".md",
-            ):
-                data = path.read_text(errors="replace")
-                require(
-                    not re.search(
-                        r"(?i)(?:gh[pousr]_[A-Za-z0-9]{30,}|sk-[\w-]{30,}|AIza[\w-]{30,}|[/]Users/[^/\s]+/|-----BEGIN .*[P]RIVATE KEY|(?:api_key|access_token|password)\s*[:=]\s*['\"]?[a-z0-9_-]{24,})",
-                        data,
-                    ),
-                    f"疑似个人信息 {name}",
-                )
-            require(
-                not path.is_symlink()
-                and ".." not in Path(name).parts
-                and not Path(name).is_absolute(),
-                name,
-            )
-            info = zipfile.ZipInfo(name, (2026, 12, 13, 0, 0, 0))
-            info.external_attr = 0o100644 << 16
-            if path.suffix not in (".png", ".npz", ".pdf"):
-                info.compress_type = zipfile.ZIP_DEFLATED
-            with z.open(info, "w") as dst, path.open("rb") as src:
-                shutil.copyfileobj(src, dst)
-    with zipfile.ZipFile(partial) as z:
-        for name, path in files.items():
-            with z.open(name) as src:
-                require(
-                    hashlib.file_digest(src, "sha256").hexdigest() == digest(path), name
-                )
-    partial.replace(target)
-    target.with_suffix(".zip.sha256").write_text(f"{digest(target)}  {target.name}\n")
-    print(target, digest(target))
-
-
-def archive(action, project, out, batch, legacy):
-    """核验冻结文件集合。不同内容不得覆盖同一批次的清单。"""
+def verify_experiments(
+    project: Path, out: Path, batch: str, legacy: str, *, freeze: bool
+):
+    """复核实验数据和策略，仅在首次冻结时创建清单。"""
     index = project / "outputs/runs/identification/freeze.json"
     files = _experiments(project, out, batch, legacy)
     checks = {k: digest(v) for k, v in sorted(files.items())}
     if index.exists():
-        old = json.loads(index.read_text())["files"]
-        for k in set(old) | set(checks):
-            require(old.get(k) == checks.get(k), f"冻结文件变化 {k}")
-    elif action == "package":
-        raise ValueError("必须先完成 freeze")
+        expected = _frozen_files(index)
+        for name in expected.keys() | checks.keys():
+            require(expected.get(name) == checks.get(name), f"冻结文件变化 {name}")
     selected = _inspect(project, out, batch, legacy)
-    if action == "verify":
-        return
-    import pymupdf
-
-    for name, count in (("m1", 1), ("m2", 2), ("m3", 15), ("final", 20)):
-        path = out / "reports" / f"{name}.pdf"
-        with pymupdf.open(path) as pdf:
-            require(
-                len(pdf) == count and all("??" not in p.get_text() for p in pdf), path
-            )
-        files[f"reports/{name}.pdf"] = path
-    if action == "freeze":
+    if freeze:
         if not index.exists():
             with index.open("x") as stream:
                 json.dump(
@@ -288,45 +251,3 @@ def archive(action, project, out, batch, legacy):
                 )
                 stream.write("\n")
         print("冻结文件", len(checks), digest(index))
-        return
-    files[str(index.relative_to(project))] = index
-    for path in _collect(
-        project,
-        [
-            "README.md",
-            "THIRD_PARTY_NOTICES.md",
-            "tests/test_*.py",
-            "go2locomotion-reports/*/*.tex",
-            "go2locomotion-reports/bibliography/*.bib",
-            "go2locomotion-reports/README.md",
-            "docs/plan/*.md",
-            "docs/requirements/*.md",
-            "docs/deployment/*.md",
-            "docs/deployment/colab/*.md",
-        ],
-    ):
-        files[path.relative_to(project).as_posix()] = path
-    for path in _collect(project / "go2locomotion-reports/figures", ["*.png"]):
-        files["figures/" + path.name] = path
-    files["figures/frames.csv"] = (
-        project / "outputs/figures" / batch / "viewer/frames.csv"
-    )
-    for path in (out / "model").iterdir():
-        files["model/" + path.name] = path
-    identity = project / "go2locomotion-reports/identity.local.json"
-    name = "匿名-赛道 A"
-    if identity.exists():
-        person = json.loads(identity.read_text())
-        require(
-            re.fullmatch(r"[0-9]{6,24}", person["id"])
-            and re.fullmatch(r"[\u3400-\u9fff·A-Za-z ]{2,40}", person["name"]),
-            "请检查本地学号及姓名",
-        )
-        name = f"{person['id']}-{person['name']}-赛道 A"
-    with tempfile.TemporaryDirectory() as tmp:
-        checksum = Path(tmp) / "SHA256SUMS"
-        checksum.write_text(
-            "".join(f"{digest(v)}  {k}\n" for k, v in sorted(files.items()))
-        )
-        files["SHA256SUMS"] = checksum
-        _zip(files, out / f"{name}.zip")

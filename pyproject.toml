@@ -62,7 +62,7 @@ dependencies = [
 # 可选依赖组（兼容 pip install ".[dev]" 方式安装）
 [project.optional-dependencies]
 play = ["mujoco==3.11.0"]
-course = ["numpy>=2.2", "torch==2.9.1", "pymupdf>=1.26"]
+course = ["numpy>=2.2", "torch==2.9.1"]
 dev = [
     "pytest>=9.0.3",
     "ruff>=0.15.12",

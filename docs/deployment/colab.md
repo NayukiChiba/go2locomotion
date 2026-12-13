@@ -23,11 +23,11 @@ export MUJOCO_GL=egl OMP_NUM_THREADS=2
 export WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 python main.py go2
 python main.py train --experiment go2_gpu_smoke
-python main.py train --experiment go2_progress --seed 42
+python main.py train improved
 python main.py eval
 ```
 
-`/content` 随运行时回收。正式长训前先挂载 Drive，按[批量归档示例](./go2study.md#m3)保存检查点，或用下方 Notebook 的分段训练流程。
+`/content` 随运行时回收。正式长训前先挂载 Drive，按[批量归档示例](./go2study.md#ablation)保存检查点，或用下方 Notebook 的分段训练流程。
 
 ## Notebook 与持久化
 

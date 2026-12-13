@@ -1,15 +1,18 @@
 """在没有 CUDA、mjlab 或训练权重的环境下验证实验边界和协议。"""
 
 import ast
+import json
 import os
 import sys
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
+from go2locomotion.api import go2_study
 from go2locomotion.api.go2_study import _plan
 from go2locomotion.application.ports.study import StudyServices
 from go2locomotion.application.use_cases.study import run_study
@@ -170,3 +173,90 @@ def test_entry_point_works_without_gpu_packages(args):
     )
     assert "usage: main.py" in result.stdout
     assert not (root / "experiments" / "go2study").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "experiment"),
+    [
+        ([], None),
+        (["baseline"], "go2_baseline_formal"),
+        (["improved"], "go2_progress"),
+        (["--experiment", "go2_gpu_smoke"], "go2_gpu_smoke"),
+    ],
+)
+def test_train_presets(monkeypatch, args, experiment):
+    training = Mock()
+    monkeypatch.setattr(cli, "run_go2_training", training)
+    monkeypatch.setattr(sys, "argv", ["main.py", "train", *args])
+    cli.run_cli()
+    assert training.call_args.kwargs["experiment"] == experiment
+    assert "preset" not in training.call_args.kwargs
+
+
+def test_presets_are_exclusive(monkeypatch):
+    monkeypatch.setattr(
+        sys, "argv", ["main.py", "train", "baseline", "--experiment", "go2_progress"]
+    )
+    with pytest.raises(SystemExit, match="2"):
+        cli.run_cli()
+
+
+def test_eval_resolves_each_preset_separately(tmp_path, monkeypatch):
+    paths = SimpleNamespace(runs_dir=tmp_path / "runs", model_dir=tmp_path / "model")
+    monkeypatch.setattr(go2_study, "paths", paths)
+    evaluate = Mock()
+    monkeypatch.setattr(go2_study, "_evaluate", evaluate)
+    models = []
+    for i, experiment in enumerate(
+        (
+            "go2_baseline_formal",
+            "go2_progress",
+            "go2_progress",
+            "go2_baseline_formal_other",
+        )
+    ):
+        name = f"{experiment}_20260101_000000_{i:06d}"
+        model = paths.model_dir / name / "model_499.pt"
+        model.parent.mkdir(parents=True)
+        model.touch()
+        log = paths.runs_dir / name / "run.json"
+        log.parent.mkdir(parents=True)
+        log.write_text(json.dumps(dict(completed=i != 2, checkpoint=model.name)))
+        models.append(model)
+    monkeypatch.setattr(sys, "argv", ["main.py", "eval", "baseline", "improved"])
+    cli.run_cli()
+    assert evaluate.call_args.args[0] == tuple(models[:2])
+    models[1].unlink()
+    with pytest.raises(SystemExit, match="1"):
+        cli.run_cli()
+    evaluate.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("group", "actions"),
+    [
+        ("ablation", "train eval summarize verify figures replay"),
+        ("adaptive", "collect identify train eval export smoke"),
+    ],
+)
+def test_experiment_commands(monkeypatch, group, actions):
+    study = Mock()
+    monkeypatch.setattr(cli, "run_go2_study", study)
+    for action in actions.split():
+        monkeypatch.setattr(sys, "argv", ["main.py", group, action])
+        cli.run_cli()
+        kwargs = study.call_args.kwargs
+        assert kwargs["protocol"] == group
+        assert kwargs["stage"] == ("batch" if action == "eval" else action)
+        assert kwargs["study"] is None
+
+
+@pytest.mark.parametrize(
+    "args", [[], ["train"], ["play"], ["ablation"], ["adaptive"], ["study", "train"]]
+)
+def test_public_help_uses_experiment_names(monkeypatch, capsys, args):
+    monkeypatch.setattr(sys, "argv", ["main.py", *args, "--help"])
+    with pytest.raises(SystemExit, match="0"):
+        cli.run_cli()
+    help_text = capsys.readouterr().out.lower()
+    assert all(token not in help_text for token in ("m2", "m3", "--protocol"))

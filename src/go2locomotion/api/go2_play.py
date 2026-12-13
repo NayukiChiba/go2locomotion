@@ -16,7 +16,7 @@ def run_go2_play(
     sensor: str | None = None,
     at: float | None = None,
 ) -> None:
-    """在 MuJoCo 原生窗口循环回放已归档的 M3 回合。
+    """在 MuJoCo 原生窗口循环回放已归档的消融实验回合。
 
     Args:
         method: 训练方法。

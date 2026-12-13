@@ -16,7 +16,9 @@ from pathlib import Path
 from go2locomotion.domain.study import COMMANDS, EPISODES, SENSORS, STEPS, Trial
 
 
-def latest_checkpoint(runs_dir: Path, model_dir: Path) -> Path:
+def latest_checkpoint(
+    runs_dir: Path, model_dir: Path, *, experiment: str | None = None
+) -> Path:
     """按清单修改时间查找最近完成且仍保留最终权重的单次训练。"""
     manifests = sorted(
         runs_dir.glob("*/run.json"),
@@ -24,6 +26,10 @@ def latest_checkpoint(runs_dir: Path, model_dir: Path) -> Path:
         reverse=True,
     )
     for path in manifests:
+        if experiment and not re.fullmatch(
+            rf"{re.escape(experiment)}_\d{{8}}_\d{{6}}_\d{{6}}", path.parent.name
+        ):
+            continue
         try:
             manifest = json.loads(path.read_text())
         except (FileNotFoundError, json.JSONDecodeError):
@@ -38,6 +44,10 @@ def latest_checkpoint(runs_dir: Path, model_dir: Path) -> Path:
         checkpoint = model_dir / path.parent.name / name
         if checkpoint.is_file():
             return checkpoint
+    if experiment:
+        raise FileNotFoundError(
+            f"未找到 {experiment} 的标准训练终点。自定义输出目录请直接指定 .pt 路径"
+        )
     raise FileNotFoundError(
         "未找到已完成训练的检查点，请先运行 python main.py train 或用 python main.py eval <权重路径> 指定权重"
     )

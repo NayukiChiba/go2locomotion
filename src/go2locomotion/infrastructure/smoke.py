@@ -18,8 +18,8 @@ from .study.evaluation import DEVICE, TASK, _sensor_sequences, scenario_config
 
 
 @torch.no_grad()
-def smoke(folder):
-    """用导出动作驱动一个完整回合，逐帧核对 RSL-RL 参考实现。"""
+def smoke(folder, *, result_dir):
+    """从 folder 加载策略，逐帧比对 RSL-RL 参考动作并将结果写入 result_dir。"""
     info = json.loads((folder / "policy.json").read_text())
     actor = torch.jit.load(str(folder / "actor.jit"), map_location="cpu").eval()
     trace = []
@@ -80,8 +80,9 @@ def smoke(folder):
             max_abs=worst,
             **score,
         )
-        np.save(folder / "smoke.npy", data)
-        (folder / "smoke.json").write_text(json.dumps(report, indent=2))
+        result_dir.mkdir(parents=True, exist_ok=True)
+        np.save(result_dir / "smoke.npy", data)
+        (result_dir / "smoke.json").write_text(json.dumps(report, indent=2))
         print(report)
     finally:
         env.close()

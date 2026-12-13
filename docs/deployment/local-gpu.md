@@ -42,14 +42,14 @@ python main.py train --experiment go2_gpu_smoke
 ## 4　训练、评估和恢复
 
 ```bash
-python main.py train --experiment go2_progress --seed 42 --output outputs/runs/local42
+python main.py train improved --output outputs/runs/local42
 python main.py eval outputs/model/local42/model_499.pt --seed 86000 --output outputs/runs/local42-eval
 ```
 
 日志在 `outputs/runs/local42/`，检查点在 `outputs/model/local42/`。若在第 250 号检查点后中断，从这个检查点恢复还需 249 轮。使用新目录保留原始记录。
 
 ```bash
-python main.py train --experiment go2_progress --seed 42 --iterations 249 \
+python main.py train improved --iterations 249 \
   --resume outputs/model/local42/model_250.pt --output outputs/runs/local42-resume
 ```
 

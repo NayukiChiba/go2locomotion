@@ -14,13 +14,13 @@ python main.py train
 python main.py eval
 ```
 
-首次使用请先[安装训练环境](#安装训练环境)。已有权重和轨迹可直接[加载模型与回放](#本地复核与回放)。运行 `python main.py --help` 或 `python main.py study --help` 查看参数。
+首次使用请先[安装训练环境](#安装训练环境)。已有权重和轨迹可直接[加载模型与回放](#本地复核与回放)。运行 `python main.py --help` 或 `python main.py ablation --help` 查看参数。
 
 ## 安装训练环境
 
 | 环境 | 开始前 | 保存方式 |
 | --- | --- | --- |
-| [Google Colab](docs/deployment/colab.md) | 选择 GPU 运行时，在远端终端进入 `/content` | 长训前挂载 Drive，按[分段归档说明](docs/deployment/go2study.md#m3)备份 |
+| [Google Colab](docs/deployment/colab.md) | 选择 GPU 运行时，在远端终端进入 `/content` | 长训前挂载 Drive，按[分段归档说明](docs/deployment/go2study.md#ablation)备份 |
 | [本地 NVIDIA GPU](docs/deployment/local-gpu.md) | 在 Linux 上配置 NVIDIA 驱动和 EGL，运行 `nvidia-smi` | 日志和检查点保存在本地 `outputs/` |
 
 两种环境共用下面的安装命令。需要 Git 和 uv，使用 Python 3.13 新建虚拟环境。已有仓库时跳过克隆并进入项目目录。
@@ -43,68 +43,45 @@ python main.py train --experiment go2_gpu_smoke
 
 最后一条命令只用两个环境做一轮 GPU 检查。新终端需重新激活虚拟环境并设置上述环境变量。
 
-## 训练与评估
+## 基线与改进实验
 
-默认先短训 10 轮，`eval` 自动选择最近完成并保留权重的标准训练。
-
-```bash
-python main.py train
-python main.py eval
-```
-
-正式对照使用相同种子和预算。指定日志目录后，标准权重写入 `outputs/model/` 下的同名目录。重复运行请换用新的目录名。
+在已配置的 GPU 环境中执行。只想跑一次基线时，运行第一行和 `python main.py eval` 即可。要比较两种方法，按顺序执行三行。
 
 ```bash
-python main.py train --experiment go2_baseline_formal --seed 42 --output outputs/runs/base42
-python main.py train --experiment go2_progress --seed 42 --output outputs/runs/progress42
-python main.py eval outputs/model/base42/model_499.pt outputs/model/progress42/model_499.pt \
-  --seed 86000 --output outputs/runs/eval42
+python main.py train baseline
+python main.py train improved
+python main.py eval baseline improved
 ```
 
-从第 250 号检查点继续训练至 500 轮，`--iterations` 表示新增轮数。
+两组默认都用种子 42、512 个并行环境、500 轮 PPO 更新。`improved` 在基线上增加陀螺仪漂移和速度奖励，对应结果表中的 `progress`。`eval` 按名称选择各自最近完成的标准训练，在相同场景、噪声和种子下比较。终端会打印所选权重和结果目录。训练日志在 `outputs/runs/`，权重在 `outputs/model/`。
+
+## 六组消融实验
+
+从新克隆的 Git 工作树独立运行，无需先完成上面的单模型训练或下载历史权重。共训练六种方法，每种使用 42、43、44 三个种子。算力有限时先用上面的单种子对照。
 
 ```bash
-python main.py train --experiment go2_progress --seed 42 --iterations 249 \
-  --resume outputs/model/progress42/model_250.pt --output outputs/runs/resumed42
+python main.py ablation train
+python main.py ablation eval
+python main.py ablation verify
+python main.py ablation figures
 ```
 
-## 批量复现实验
+前两步需要 GPU。评估完成后，在 `outputs/runs/ablation/raw/results/` 查看 `summary.csv` 和 `effects.csv`。后两步从轨迹复算指标并绘图。重复训练会校验并跳过完整的训练记录。要复用旧权重或将检查点备份到 Drive，见[归档与续训](docs/deployment/go2study.md#ablation)。
 
-`train` 运行一个训练任务。`study train` 按协议调度多次训练。批量训练需要在 Git 工作树中记录版本。复跑历史协议可单独运行 `python main.py study run --protocol legacy`，渲染视频需要 FFmpeg。
+## 摩擦辨识与自适应实验
 
-### 六组对照与消融
-
-使用完整实验归档已解压的五组终点与日志，在 GPU 工作树中另建批次。将 `src` 改为实验归档内主批次的实际目录。若权重和日志已在当前工作树对应位置，直接使用下列命令。刚完成旧协议训练时也可将 `src` 设为 `outputs/runs/go2study/raw`。
+完成六组消融后按顺序运行。程序自动读取消融目录中的策略，辨识器通过验证后才能训练自适应策略。
 
 ```bash
-src=outputs/runs/go2study-m3-20261213-01/raw
-root=outputs/runs/reproduction-m3/raw
-mkdir -p "$root"
-for run in {baseline,fixed,drift,progress,balance}{42,43,44}; do
-  cp -R "$src/$run" "$src/$run.log" "$root/"
-done
-python main.py study train --protocol m3 --study "$root"
-python main.py study batch --protocol m3 --study "$root"
-python main.py study summarize --protocol m3 --study "$root"
-python main.py study verify --protocol m3 --study "$root"
-python main.py study figures --protocol m3 --study "$root"
+python main.py adaptive collect
+python main.py adaptive identify
+python main.py adaptive train
+python main.py adaptive eval
+python main.py adaptive export
+python main.py adaptive smoke
 ```
 
-只有原始 Drive 归档时，按[导入步骤](docs/deployment/go2study.md#m3)使用 `study prepare` 代替复制。该命令需要原始 `.tar.gz` 日志包。
-
-### 摩擦辨识与闭环验证
-
-接续上一节的新批次运行。若直接使用实验归档自带的主批次，跳过第一行并确保未设置 `WHU_GO2_STUDY_PLAY_BATCH`。四步必须使用同一个新目录。
-
-```bash
-export WHU_GO2_STUDY_PLAY_BATCH=reproduction-m3
-study=outputs/runs/reproduction-identification
-python main.py study collect --study "$study"
-python main.py study identify --study "$study"
-python main.py study train --protocol adaptive --study "$study"
-python main.py study batch --protocol adaptive --study "$study"
-unset WHU_GO2_STUDY_PLAY_BATCH
-```
+`outputs/runs/adaptive/selection.json` 记录入选策略，`exported/` 保存模型与独立仿真结果。自定义目录、指定权重和断点恢复见[运行与复现](docs/project/reproduction.md)。
 
 ## 本地复核与回放
 
@@ -138,15 +115,13 @@ python main.py play --scene push --at 5.3
 python main.py play --scene slope --method baseline --seed 42
 ```
 
-## 导出与独立推理
+### 复测归档策略
 
-在完整实验归档的工作副本中运行。`export` 固定读取 `outputs/runs/identification/selection.json` 和入选权重，不会自动读取上面的新实验目录。`smoke` 在独立仿真回合中逐步比较原策略和导出策略。两步都会写入 `outputs/course/model/`，请保留原始包。
+在完整实验归档中，`export` 在 CPU 上重新导出入选模型，`smoke` 使用 GPU 运行独立仿真回合。复测结果写入 `outputs/course/recheck/model/`，保留冻结文件。新训练的自适应实验使用上面的 `adaptive export` 和 `adaptive smoke`。
 
 ```bash
 python main.py export
 python main.py smoke
 ```
-
-首次冻结完整实验使用 `python main.py freeze`。已有冻结索引时，用 `python main.py verify` 复核。
 
 [运行与复现](docs/project/reproduction.md) · [模型输入输出](docs/project/policy.md) · [完整项目文档](docs/project/index.md) · [第三方来源与许可](THIRD_PARTY_NOTICES.md)

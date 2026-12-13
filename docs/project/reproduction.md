@@ -45,53 +45,82 @@ python main.py train
 python main.py eval
 ```
 
-默认训练只更新 10 轮。`eval` 自动取最近一次已完成且保留权重的标准训练。正式对照建议显式指定检查点，避免把短训或另一实验的输出当成目标模型。
+默认短训只更新 10 轮。`eval` 不带参数时读取最近一次已完成且保留权重的标准训练。下面是正式的单种子对照。
 
 ```bash
-python main.py train --experiment go2_baseline_formal --seed 42
-python main.py eval
-python main.py train --experiment go2_progress --seed 42
-python main.py eval
+python main.py train baseline
+python main.py train improved
+python main.py eval baseline improved
 ```
 
-每次使用 512 个环境，每轮 24 步，共 500 轮，即每个正式策略 6,144,000 个环境步。每 50 轮和结束时保存检查点，最终编号为 `model_499.pt`。单次训练只覆盖一个种子。复现完整的三种子消融请继续使用批量协议。
+| 简称 | 对应配置 | 训练条件 |
+| --- | --- | --- |
+| `baseline` | `go2_baseline_formal` | 原始基线 |
+| `improved` | `go2_progress` | 基线加陀螺仪漂移与速度奖励 |
+
+两种配置默认使用种子 42、512 个环境、每轮 24 步、500 轮，共 6,144,000 个环境步。每 50 轮和结束时保存检查点，最终编号为 `model_499.pt`。可用 `--seed` 改种子。`eval baseline improved` 取各自最近完成的标准目录，在同一批回合评估。比较前核对打印的路径，确认两次训练的种子和预算一致。
+
+### 手动指定目录与续训
+
+以下是可选示例。自定义输出目录时，评估直接传入权重路径。`--iterations` 表示新增轮数，编号 250 的检查点已完成 251 轮。
+
+```bash
+python main.py train improved --output outputs/runs/progress42
+python main.py eval outputs/model/progress42/model_499.pt
+python main.py train improved --iterations 249 --resume outputs/model/progress42/model_250.pt --output outputs/runs/resumed42
+```
 
 ## 六组配对实验
 
-历史协议使用 `python main.py study run`。主批次从历史归档导入五组各三个训练终点，额外训练 `reward_only` 的三个终点，再对全部六组执行新的配对测试。以下命令在 Git 工作树中运行，要求历史目录里有五组原始日志包（`.tar.gz`）、权重和清单。只有解压后的实验归档时，按仓库 README 的六组复现命令复制已提取的日志和权重，跳过 `study prepare`。
+从 Git 工作树直接运行。无需历史权重。两次短先导分段验证训练与恢复，正式对照覆盖下列六组的三个种子。
+
+| 结果表中的方法 | 对照条件 |
+| --- | --- |
+| `baseline` | 原始奖励与传感器 |
+| `fixed` | 固定陀螺仪零偏 |
+| `drift` | 时变漂移 |
+| `reward_only` | 只增加速度奖励 |
+| `progress` | 时变漂移与速度奖励 |
+| `balance` | 在改进策略上调整角速度奖励 |
 
 ```bash
-root=outputs/runs/reproduction-m3/raw
-python main.py study prepare --protocol m3 --study "$root"
-python main.py study train --protocol m3 --study "$root"
-python main.py study batch --protocol m3 --study "$root"
-python main.py study summarize --protocol m3 --study "$root"
-python main.py study verify --protocol m3 --study "$root"
+python main.py ablation train
+python main.py ablation eval
+python main.py ablation verify
+python main.py ablation figures
 ```
 
-缺少历史日志、权重或清单时，先按[归档导入与分段续训](../deployment/go2study.md#m3)提供原始参考目录。`study verify` 复算所选批次，顶层 `verify` 复核完整冻结实验。SwanLab 离线日志与模型应按同一运行名保留。跨会话续训前先[挂载 Drive](../deployment/colab/mount-drive.md)，把归档目录传给训练和评估阶段的 `--archive`。
+默认目录为 `outputs/runs/ablation/raw/`。训练会跳过已通过校验的完整终点，遇到不完整记录会退出。`eval` 使用 86000–86009 评估并汇总 1,080 个回合。检查 `results/summary.csv` 的组别统计和 `effects.csv` 的交互作用。`verify` 从轨迹复算分段误差和恢复时间，`figures` 读取这些表格绘图。已有全部回合时可用 `ablation summarize` 单独重建统计表。
+
+使用新的工作目录时，每条命令追加相同的 `--study <目录>`。已有原始 Drive 日志包时，可先[导入历史终点](../deployment/go2study.md#ablation)。完整复现旧的先导、平滑分支和补充对照见[旧批次运行入口](../deployment/go2study.md#旧批次运行入口)。
 
 ## 摩擦辨识与自适应策略 {#adaptive}
 
-以下四步需要 `configs/go2_study.yaml` 的 `play.batch` 对应批次中已有 `balance`、`progress` 的三种子终点。默认从 `outputs/runs/go2study-m3-20261213-01/raw/` 取数据。如使用上一节的新批次，运行 `export WHU_GO2_STUDY_PLAY_BATCH=reproduction-m3`，完成后执行 `unset WHU_GO2_STUDY_PLAY_BATCH`。
+默认从消融目录读取 `balance` 与 `progress` 的三种子终点。在同一工作树中接着运行。
 
 ```bash
-study=outputs/runs/reproduction-identification
-python main.py study collect --study "$study"
-python main.py study identify --study "$study"
-python main.py study train --protocol adaptive --study "$study"
-python main.py study batch --protocol adaptive --study "$study"
+python main.py adaptive collect
+python main.py adaptive identify
+python main.py adaptive train
+python main.py adaptive eval
+python main.py adaptive export
+python main.py adaptive smoke
 ```
 
-先检查 `gate.json`。历史估计器在每个验证种子上均优于单帧和常数模型后，才能开始自适应训练。最终比较结果写入新目录的 `selection.json`。已冻结的 `outputs/runs/identification/` 拒绝重新采集或覆盖。
+实验保存在 `outputs/runs/adaptive/`。检查 `gate.json`，历史估计器必须在每个验证种子上优于单帧和常数模型。闭环比较写入 `selection.json`，入选模型与独立验证结果写入 `exported/`。自定义消融目录时，为 `collect`、`eval` 和 `export` 传入相同的 `--source <消融目录>`。自定义辨识目录时，六步都加 `--study <辨识目录>`。
 
-## 导出与独立推理
+## 已冻结实验的导出与复核
 
-`export` 固定读取默认辨识目录中的 `selection.json` 和对应种子 42 的权重。它不会自动读取上面新建的 `--study` 目录。若要复验已导出模型，请在完整包的工作副本中执行。
+以下命令用于完整归档。默认从 `outputs/runs/identification/selection.json` 读取入选策略。`export` 可在 CPU 上执行，`smoke` 需要 GPU 仿真环境。顶部的 `verify` 命令复核整套冻结数据，`ablation verify` 只复算当前消融实验。
 
 ```bash
 python main.py export
 python main.py smoke
+python main.py verify
 ```
 
-两步均会写入 `outputs/course/model/`。原始包应单独保存，以便比较[独立回合的参考数值](./policy.md#smoke)。
+冻结后复测只写入 `outputs/course/recheck/model/`。未重新导出时，`smoke` 从 `outputs/course/model/` 读取原模型。核对[独立回合的参考数值](./policy.md#smoke)。`freeze` 面向包含全部历史数据、轨迹和模型的原始归档布局，日常训练无需执行。
+
+## 旧命令迁移
+
+原来在 `study` 后通过协议参数切换的六组实验，现在直接使用 `ablation`。批量评估的子命令从 `batch` 改为 `eval`，同时完成汇总。摩擦辨识、训练和评估统一使用 `adaptive`。旧的五组历史实验仍使用 `study`。原始归档目录和校验清单保持不变。

@@ -221,6 +221,7 @@ datasets/
 !/outputs/runs/
 !/outputs/figures/
 /outputs/runs/**/raw/
+/outputs/runs/adaptive/
 /outputs/runs/**/params/
 /outputs/runs/**/swanlab/
 /outputs/runs/**/git/

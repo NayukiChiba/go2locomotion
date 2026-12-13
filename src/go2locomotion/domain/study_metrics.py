@@ -5,11 +5,11 @@ import statistics as st
 from itertools import product
 
 from .study import (
+    ABLATION_METHODS,
     COMMANDS,
     DT,
     EPISODES,
     HOLDOUT,
-    M3_METHODS,
     METHODS,
     PUSH_STEP,
     SCENES,
@@ -54,10 +54,10 @@ def aggregate(
         if holdout
         else LEGACY_PAIRS
     )
-    if protocol == "m3":
+    if protocol == "ablation":
         if holdout:
-            raise ValueError("M3 无独立 holdout 分组")
-        modes = M3_METHODS
+            raise ValueError("消融实验无独立 holdout 分组")
+        modes = ABLATION_METHODS
         pairs = (
             *PAIRS,
             ("reward_only", "baseline"),
@@ -120,7 +120,7 @@ def aggregate(
     return by_seed, summary, deltas
 
 
-def m3_contrasts(rows: list[dict], seeds: tuple[int, ...]) -> list[dict]:
+def ablation_contrasts(rows: list[dict], seeds: tuple[int, ...]) -> list[dict]:
     """先在同一个训练种子内做差，再报告交互作用与测试漂移的影响。"""
     lookup = {(r["scene"], r["sensor"], r["method"], r["seed"]): r for r in rows}
     effects = []
@@ -140,7 +140,7 @@ def m3_contrasts(rows: list[dict], seeds: tuple[int, ...]) -> list[dict]:
         for sensor in SENSORS
     ] + [
         ("drift-clean", "", method, (("drift", method, 1), ("clean", method, -1)))
-        for method in M3_METHODS
+        for method in ABLATION_METHODS
     ]
     for scene, metric in product(SCENES, METRICS):
         for name, sensor, method, terms in comparisons:

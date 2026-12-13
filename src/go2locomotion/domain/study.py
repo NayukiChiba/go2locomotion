@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 METHODS = ("baseline", "fixed", "drift", "progress")
-M3_METHODS = ("baseline", "fixed", "drift", "reward_only", "progress", "balance")
+ABLATION_METHODS = ("baseline", "fixed", "drift", "reward_only", "progress", "balance")
 HOLDOUT = ("baseline", "progress", "balance")
 SMOOTH = ("smooth1.0", "smooth0.5")
 SCENES = ("flat", "push", "slope")
@@ -103,7 +103,7 @@ class StudyPlan:
         expand_at_iteration: 指令课程推进轮次。
         progress_weight: 新增速度奖励的权重。
         angular_tracking_factor: 补充试验中的角速度奖励倍率。
-        protocol: 原始实验 legacy 或六组复核 m3。
+        protocol: 原始实验 legacy 或六组消融 ablation。
     """
 
     seeds: tuple[int, ...]
@@ -125,8 +125,8 @@ class StudyPlan:
     protocol: str = "legacy"
 
     def __post_init__(self) -> None:
-        if self.protocol not in ("legacy", "m3"):
-            raise ValueError("对照实验协议仅支持 legacy 和 m3")
+        if self.protocol not in ("legacy", "ablation"):
+            raise ValueError("对照实验协议仅支持 legacy 和 ablation")
         if (
             len(self.seeds) != 3
             or len(set(self.seeds)) != 3
@@ -166,15 +166,15 @@ class StudyPlan:
 
     def groups(self, holdout: bool = False) -> Iterator[tuple[str, tuple[Trial, ...]]]:
         """按历史轨迹的模型顺序生成同场景配对评估组。"""
-        if self.protocol == "m3":
+        if self.protocol == "ablation":
             if holdout:
-                raise ValueError("M3 六组共用独立评估序列")
+                raise ValueError("六组共用独立评估序列")
             for seed in self.seeds:
                 yield (
                     f"main{seed}",
                     tuple(
                         Trial(m, seed, self.iterations, self.num_envs)
-                        for m in M3_METHODS
+                        for m in ABLATION_METHODS
                     ),
                 )
             return
@@ -203,9 +203,9 @@ class StudyPlan:
 
     def training(self, balance: bool = False) -> Iterator[Trial]:
         """安排先导、续训、正式训练及敏感性分支，保证父权重先生成。"""
-        if self.protocol == "m3":
+        if self.protocol == "ablation":
             if balance:
-                raise ValueError("M3 复用已有 balance 权重")
+                raise ValueError("六组消融已包含角速度调权组")
             pilot = Trial(
                 "pilot-reward_only",
                 self.pilot_seed,
@@ -220,8 +220,9 @@ class StudyPlan:
                 self.pilot_envs,
                 (pilot.name, self.pilot_iterations - 1),
             )
-            for seed in self.seeds:
-                yield Trial("reward_only", seed, self.iterations, self.num_envs)
+            # 复用配对评估的完整矩阵，已有终点由训练用例校验后跳过。
+            for _, group in self.groups():
+                yield from group
             return
         if balance:
             for _, group in self.groups(True):

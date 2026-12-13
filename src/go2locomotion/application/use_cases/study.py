@@ -16,9 +16,9 @@ from go2locomotion.domain.study import (
 )
 from go2locomotion.domain.study_metrics import (
     METRICS,
+    ablation_contrasts,
     aggregate,
     command_segments,
-    m3_contrasts,
     score_episode,
     sustained_recovery,
 )
@@ -75,9 +75,9 @@ def _validate_trial(trial: Trial, m: dict, plan: StudyPlan) -> None:
 def prepare_reference(
     plan: StudyPlan, store: StudyStore, source: Path, checks: Path
 ) -> None:
-    """从已锁定的归档复用 M3 所需的五种方法，并核对预算和训练日志。"""
-    if plan.protocol != "m3":
-        raise ValueError("历史权重导入只适用于 M3")
+    """从已锁定的归档复用消融实验所需的五种方法，并核对预算和训练日志。"""
+    if plan.protocol != "ablation":
+        raise ValueError("历史权重导入只适用于消融实验")
     trials = tuple(
         trial for _, group in plan.groups() for trial in group if not trial.reward_only
     )
@@ -250,7 +250,7 @@ def _compare(
             if manifest is None:
                 raise FileNotFoundError(f"缺少训练清单 {trial.name}")
             _validate_trial(trial, manifest, plan)
-            if plan.protocol == "m3":
+            if plan.protocol == "ablation":
                 fingerprint = (
                     manifest["task"],
                     manifest["packages"],
@@ -294,8 +294,8 @@ def _compare(
             summary=summary,
             paired=paired,
         )
-        if plan.protocol == "m3":
-            tables["effects"] = m3_contrasts(by_seed, plan.seeds)
+        if plan.protocol == "ablation":
+            tables["effects"] = ablation_contrasts(by_seed, plan.seeds)
         if not holdout:
             tables["runs"] = runs
         store.save("holdout" if holdout else "results", tables)
@@ -326,9 +326,11 @@ def run_study(
         folder: 回放分组名。
         video: 是否同时输出视频。
     """
-    if plan.protocol == "m3" and (stage in ("balance", "holdout", "run") or holdout):
+    if plan.protocol == "ablation" and (
+        stage in ("balance", "holdout", "run") or holdout
+    ):
         raise ValueError(
-            "M3 请使用 prepare、train、batch、summarize、verify、figures 或 replay"
+            "消融实验支持 prepare、train、eval、summarize、verify、figures 和 replay"
         )
     if stage == "run":
         for step in (
@@ -354,7 +356,7 @@ def run_study(
             root,
             holdout=stage == "holdout" or holdout,
             simulate=stage != "summarize",
-            summarize=stage != "batch",
+            summarize=stage != "batch" or plan.protocol == "ablation",
             wait=wait,
             archive=archive,
         )

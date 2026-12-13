@@ -22,6 +22,8 @@ from go2locomotion.infrastructure.go2_preflight import (
     check_training_environment,
 )
 
+PRESETS = {"baseline": "go2_baseline_formal", "improved": "go2_progress"}
+
 
 def run_go2_training(
     *,

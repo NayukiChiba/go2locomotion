@@ -10,9 +10,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from go2locomotion.domain.study import (
+    ABLATION_METHODS,
     DT,
     EPISODES,
-    M3_METHODS,
     METHODS,
     PUSH_STEP,
     SENSORS,
@@ -43,11 +43,11 @@ plt.rcParams.update(
 
 def _series(plan):
     styles = dict(zip(METHODS, zip(NAMES, COLORS, strict=True), strict=True))
-    if plan.protocol == "m3":
+    if plan.protocol == "ablation":
         styles.update(
             reward_only=("Reward only", "#c23d6b"), balance=("Balanced", "#68922a")
         )
-        return [(name, *styles[name]) for name in M3_METHODS]
+        return [(name, *styles[name]) for name in ABLATION_METHODS]
     return [(name, *styles[name]) for name in METHODS]
 
 
@@ -234,7 +234,7 @@ def _tracking(study, out, plan):
 
 def _ablation(out, plan):
     rows = _read(out / "paired.csv")
-    if plan.protocol == "m3":
+    if plan.protocol == "ablation":
         sensor = "drift"
         contrasts = [
             "reward_only-baseline",
@@ -503,7 +503,7 @@ def plot_study(study: Path, plan: StudyPlan) -> None:
     _comparison(out, plan)
     _tracking(study, out, plan)
     _ablation(out, plan)
-    if plan.protocol == "m3":
+    if plan.protocol == "ablation":
         _segments_plot(out, plan)
         _recovery_plot(study, out, plan)
         return

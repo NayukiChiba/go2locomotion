@@ -9,9 +9,10 @@ from .go2_study import (
     run_go2_study,
     verify_study,
 )
-from .go2_training import run_go2_training
+from .go2_training import PRESETS, run_go2_training
 
 __all__ = [
+    "PRESETS",
     "check_policy",
     "export_policy",
     "verify_study",

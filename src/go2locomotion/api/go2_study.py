@@ -18,7 +18,7 @@ from go2locomotion.domain.study import EPISODES, StudyPlan, Trial
 from go2locomotion.infrastructure.study.runtime import run_worker
 from go2locomotion.infrastructure.study.storage import FileStudyStore, latest_checkpoint
 
-from .go2_training import run_go2_training
+from .go2_training import PRESETS, run_go2_training
 
 
 def _plan(protocol: str | None = None) -> StudyPlan:
@@ -43,7 +43,7 @@ def _plan(protocol: str | None = None) -> StudyPlan:
         or progress.angular_tracking_factor != 1
     ):
         raise ValueError("速度与角速度对照组应仅改变角速度奖励倍率")
-    if protocol == "m3":
+    if protocol == "ablation":
         reward = load_config(
             "go2_training.yaml",
             paths=paths,
@@ -62,7 +62,7 @@ def _plan(protocol: str | None = None) -> StudyPlan:
             )
             or abs(config.m3_evaluation_seed - config.evaluation_seed) < EPISODES
         ):
-            raise ValueError("请检查 M3 单项奖励、训练预算和独立评估种子")
+            raise ValueError("请检查消融实验单项奖励、训练预算和独立评估种子")
     return StudyPlan(
         protocol=protocol,
         progress_weight=progress.progress_weight,
@@ -73,7 +73,7 @@ def _plan(protocol: str | None = None) -> StudyPlan:
         save_interval=formal.save_interval,
         expand_at_iteration=formal.curriculum.expand_at_iteration,
         evaluation_seed=config.m3_evaluation_seed
-        if protocol == "m3"
+        if protocol == "ablation"
         else config.evaluation_seed,
         holdout_seed=config.holdout_seed,
         audit_seed=config.audit_seed,
@@ -155,13 +155,18 @@ def run_go2_evaluation(
     """在同一批场景中比较指定权重。
 
     Args:
-        checkpoints: 权重文件列表，默认选取最近完成的标准训练的最终权重。
+        checkpoints: 策略简称或权重文件列表，默认选取最近完成的标准训练的最终权重。
         output: 新的评估输出目录，默认按时间生成。
         seed: 第一回合的种子，默认使用主评估设置。
     """
     if not checkpoints:
         checkpoints = [latest_checkpoint(paths.runs_dir, paths.model_dir)]
-    models = tuple(p.expanduser().resolve(strict=True) for p in checkpoints)
+    models = tuple(
+        latest_checkpoint(paths.runs_dir, paths.model_dir, experiment=PRESETS[str(p)])
+        if str(p) in PRESETS
+        else p.expanduser().resolve(strict=True)
+        for p in checkpoints
+    )
     if output is None:
         stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S_%f")
         output = paths.runs_dir / f"eval_{stamp}"
@@ -181,6 +186,7 @@ def run_go2_study(
     protocol: str | None = None,
     study: Path | None = None,
     reference: Path | None = None,
+    source: Path | None = None,
     wait: bool = False,
     archive: Path | None = None,
     holdout: bool = False,
@@ -192,6 +198,7 @@ def run_go2_study(
     Args:
         stage: 要执行的阶段。
         protocol: 实验协议，默认取 go2_study.yaml。
+        source: 自适应实验使用的消融模型目录。
         reference: 可选的历史批次原始数据目录。
         study: 实验根目录，默认取 paths.study_dir。
         wait: 是否等待未完成的训练。
@@ -200,17 +207,22 @@ def run_go2_study(
         folder: 回放的分组名。
         video: 是否同时生成视频。
     """
-    if stage in ("collect", "identify") or protocol == "adaptive":
+    ablation = paths.runs_dir / "ablation" / "raw"
+    if protocol == "adaptive":
         from go2locomotion.infrastructure.study.adaptive_files import AdaptiveFiles
 
-        root = (study or paths.runs_dir / "identification").resolve()
+        root = (study or paths.runs_dir / "adaptive").expanduser().resolve()
+        source = (source or ablation).expanduser().resolve()
+        if stage == "export":
+            return export_policy(study=root, source=source)
+        if stage == "smoke":
+            return check_policy(study=root)
         if (root / "freeze.json").exists():
             raise ValueError("实验已冻结，请用 --study 指定新目录")
         if archive:
             archive = archive.expanduser().resolve()
             if archive.is_relative_to(root) or root.is_relative_to(archive):
                 raise ValueError("归档目录和实验目录不得重叠")
-        source = paths.runs_dir / config.play.batch / "raw"
         if stage == "collect":
             from go2locomotion.infrastructure.study.collection import gather
 
@@ -232,15 +244,11 @@ def run_go2_study(
             return compare(root, source, config.identification)
         raise ValueError("该阶段不适用于 adaptive")
     plan = _plan(protocol)
-    default_root = (
-        paths.runs_dir / "go2study-m3" / "raw"
-        if plan.protocol == "m3"
-        else paths.study_dir
-    )
+    default_root = ablation if plan.protocol == "ablation" else paths.study_dir
     root = (study or default_root).expanduser().resolve()
     if stage == "prepare":
-        if plan.protocol != "m3":
-            raise ValueError("prepare 只用于 m3 协议")
+        if plan.protocol != "ablation":
+            raise ValueError("只有消融实验支持导入历史权重")
         index = paths.runs_dir / config.m3_reference
         prepare_reference(
             plan,
@@ -307,25 +315,48 @@ def _adaptive_worker(output, seed, envs, iters, resume, estimator, backup):
     run_worker(task, output.with_suffix(".log"))
 
 
-def export_policy() -> None:
-    """导出已通过对照实验选择的策略。"""
+def _policy_paths(study: Path | None) -> tuple[Path, Path]:
+    """按实验目录隔离模型产物，冻结后只向独立目录写入。"""
+    default = (paths.runs_dir / "identification").resolve()
+    root = default if study is None else study.expanduser().resolve()
+    if root != default:
+        return root, root / "exported"
+    if (root / "freeze.json").is_file():
+        return root, paths.output_dir / "course/recheck/model"
+    return root, paths.output_dir / "course/model"
+
+
+def export_policy(*, study: Path | None = None, source: Path | None = None) -> None:
+    """从指定辨识实验的选择记录导出策略，默认使用 identification。"""
     from go2locomotion.infrastructure.portable import export_policy as export
 
-    root = paths.runs_dir / "identification"
-    selected = json.loads((root / "selection.json").read_text())["selected"]
-    if selected not in ("progress", "adaptive"):
-        raise ValueError("未知的候选模型")
+    root, destination = _policy_paths(study)
+    selection = json.loads((root / "selection.json").read_text())
+    selected = selection["selected"]
+    if selected not in ("progress", "adaptive") or selection["seed"] != 42:
+        raise ValueError("未知的候选模型或种子")
     folder = (
-        root if selected == "adaptive" else paths.runs_dir / config.play.batch / "raw"
+        root
+        if selected == "adaptive"
+        else (source or paths.runs_dir / config.play.batch / "raw")
     )
-    export(folder / f"{selected}42" / "model_499.pt", paths.output_dir / "course/model")
+    export(folder / f"{selected}42" / "model_499.pt", destination)
+    print("导出目录", destination)
 
 
-def check_policy() -> None:
-    """在独立环境中比对原始策略与导出策略。"""
+def check_policy(*, study: Path | None = None) -> None:
+    """在独立环境中比对指定实验的原始策略与导出策略。"""
     from go2locomotion.infrastructure.smoke import smoke
 
-    smoke(paths.output_dir / "course/model")
+    root, destination = _policy_paths(study)
+    model = destination
+    if (
+        root == (paths.runs_dir / "identification").resolve()
+        and (root / "freeze.json").is_file()
+        and not (destination / "policy.json").exists()
+    ):
+        model = paths.output_dir / "course/model"
+    smoke(model, result_dir=destination)
 
 
 def verify_study(*, freeze: bool = False) -> None:

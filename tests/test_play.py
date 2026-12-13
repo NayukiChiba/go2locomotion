@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from go2locomotion.application.use_cases.play import Playback, play_episode
-from go2locomotion.domain.study import M3_METHODS, SCENES, SENSORS
+from go2locomotion.domain.study import ABLATION_METHODS, SCENES, SENSORS
 from go2locomotion.launchers import cli
 
 
@@ -20,7 +20,7 @@ def _rows():
             completed="1",
         )
         for group in (SCENES[:2], SCENES[2:])
-        for method in M3_METHODS
+        for method in ABLATION_METHODS
         for scene in group
         for sensor in SENSORS
         for seed in range(86000, 86010)

@@ -1,4 +1,4 @@
-"""读取带校验清单的 M3 仿真状态并用 MuJoCo 原生窗口显示。"""
+"""读取带校验清单的消融实验仿真状态并用 MuJoCo 原生窗口显示。"""
 
 import csv
 import hashlib
@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Event
 
 from go2locomotion.application.use_cases.play import FRAME_DT, FRAMES, Playback
-from go2locomotion.domain.study import M3_METHODS, SENSORS
+from go2locomotion.domain.study import ABLATION_METHODS, SENSORS
 
 
 def _model(xml: Path, slope: bool):
@@ -41,7 +41,7 @@ def _model(xml: Path, slope: bool):
         for leg in ("FL", "FR", "RL", "RR")
         for joint in ("hip", "thigh", "calf")
     ]:
-        raise ValueError("Go2 模型的关节顺序与 M3 轨迹不一致")
+        raise ValueError("Go2 模型的关节顺序与消融实验轨迹不一致")
     return m
 
 
@@ -69,7 +69,9 @@ def _trajectory(batch: Path, selection: Playback):
         col = selection.column(list(csv.DictReader(f)))
     with np.load(checked(selection.archive + ".npz"), allow_pickle=False) as archive:
         state = archive["qpos"]
-    width = len(M3_METHODS) * len(SENSORS) * (1 if selection.scene == "slope" else 2)
+    width = (
+        len(ABLATION_METHODS) * len(SENSORS) * (1 if selection.scene == "slope" else 2)
+    )
     if state.shape != (FRAMES, width, 19) or not np.isfinite(state[:, col]).all():
         raise ValueError("姿态数据不完整或形状不符")
     return state[:, col]
@@ -110,7 +112,7 @@ def show_episode(batch: Path, selection: Playback, *, xml: Path) -> None:
         "slope": "4 deg uphill",
     }[selection.scene]
     sensor = "gyro drift" if selection.sensor == "drift" else "white noise"
-    title = f"Go2   /   MuJoCo {mj.__version__}   /   M3 state replay\n{selection.run}   /   eval {selection.eval_seed}   /   {sensor}\n{scene}"
+    title = f"Go2   /   MuJoCo {mj.__version__}   /   state replay\n{selection.run}   /   eval {selection.eval_seed}   /   {sensor}\n{scene}"
     with viewer.launch_passive(
         model, data, key_callback=on_key, show_left_ui=True, show_right_ui=False
     ) as view:

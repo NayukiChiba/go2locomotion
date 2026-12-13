@@ -15,7 +15,7 @@
 | 基础设施 | `infrastructure/go2_training.py`、`gyroscope.py`、`study/` | 调用 mjlab、RSL-RL 与 MuJoCo，处理零偏、持久化、配对测试与图表 |
 | 导出与复核 | `infrastructure/portable.py`、`smoke.py`、`evidence.py`、`verification.py` | 导出确定性策略，核对逐步动作、日志、权重和冻结摘要 |
 
-例如，`train` 经接口层构造单次训练参数，应用用例调度训练后端。`study train` 先按协议确定试验序列，再复用同一训练能力。`study batch` 在一套测试指令和种子上比较各终点。需要改变恢复判据时，先查 `domain/study_metrics.py`，再更新使用该判据的测试和实验说明。改变判据后的结果应另建批次。
+例如，`train` 经接口层构造单次训练参数，应用用例调度训练后端。`ablation train` 先按协议确定试验序列，再复用同一训练能力。`ablation eval` 在一套测试指令和种子上比较各终点。需要改变恢复判据时，先查 `domain/study_metrics.py`，再更新使用该判据的测试和实验说明。改变判据后的结果应另建批次。
 
 ## 配置来源
 

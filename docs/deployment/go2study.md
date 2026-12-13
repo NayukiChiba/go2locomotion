@@ -44,38 +44,37 @@ cp .cache/unitree/LICENSE .cache/unitree_go2/
 
 从 Drive 的 `MyDrive/go2locomotion/outputs/go2study-m3-20261213-01/main42/` 取回 `episodes.csv`、`level.npz`、`slope.npz`，放入 `outputs/runs/go2study-m3-20261213-01/raw/main42/`。种子 43、44 分别使用 `main43`、`main44`。原始轨迹和模型资产在本地保留，Git 中的 `SHA256SUMS` 用于校验归档。程序按清单核验所选文件并检查回合与关节顺序。
 
-## 六组配对复核 {#m3}
+## 六组配对复核 {#ablation}
 
-`train` 运行一次训练。`study train` 按选定的实验协议依次运行多个训练，自动核对先导和续训的清单。单独评估用 `eval`，按训练种子配对评估用 `study batch`。六组协议只新增 `reward_only` 的训练，另外五组从原批次导入。旧协议仍是默认值，六组协议使用独立的输出目录。
-
-下例使用已挂载 Google Drive 的免费 Colab GPU。在同一 Bash 终端设置一次变量。归档目录必须是新批次，首次运行前确认历史数据在 `$base` 下。也可以将环境变量换为每条 study 命令的 `--protocol m3`。
+在 Colab 先[挂载 Drive](./colab/mount-drive.md)。本地 GPU 直接按[六组配对实验](../project/reproduction.md#六组配对实验)操作。以下命令在同一 Bash 会话执行。
 
 ```bash
-export WHU_GO2_STUDY_PROTOCOL=m3 MUJOCO_GL=egl WHU_SWANLAB_WORKSPACE=local
+export MUJOCO_GL=egl WHU_SWANLAB_WORKSPACE=local WHU_SWANLAB_TRAINING_MODE=offline
 base=/content/drive/MyDrive/go2locomotion/outputs
-archive="$base/go2study-m3-$(date +%Y%m%d-%H%M%S)"
-root=outputs/runs/go2study-m3/raw
-python main.py study prepare --reference "$base/go2study-20261212-121328"
-python main.py study train --archive "$archive"
+archive="$base/ablation-$(date +%Y%m%d-%H%M%S)"
 ```
 
-`prepare` 用仓库内原批次的 `SHA256SUMS` 校验 15 份终点、清单和日志包，并提取日志。已有本地原始数据时可省略 `--reference`。训练固定为 64 个环境的 6 轮先导与 4 轮续训，以及 512 个环境的三次 500 轮训练。Drive 每份模型旁保存 `.sha256`。中途记录为 `progress.json`、`progress.log`，最终清单为 `run.json`，日志包为批次下的 `<运行名>.tar.gz`。如需更改本地批次目录，每条 study 命令都传同一个 `--study "$root"`，同步修改下例中的路径。
-
-确认准备和训练都成功后，用开发序列检查六种模型加载。每次 `eval` 的输出目录须为空且尚未创建。随后执行正式评估和复核。
+如有原始 Drive 归档，可在训练前执行下面这一步。它使用仓库中的校验清单核对五组共 15 份终点、清单和压缩日志并提取日志。没有归档就跳过。
 
 ```bash
-python main.py eval "$root"/{baseline,fixed,drift,reward_only,progress,balance}42/model_499.pt --seed 76000 --output "$root/dev42"
-python main.py study batch --archive "$archive"
-python main.py study summarize
-python main.py study verify
-python main.py study figures
-python main.py study replay
+python main.py ablation prepare --reference "$base/go2study-20261212-121328"
 ```
 
-- `batch` 为 42、43、44 分别写入 `main42`、`main43`、`main44`。每组 360 个回合，评估种子为 86000–86009。开发序列只用于检查，单独保存在 `dev42`。
-- `summarize` 逐项核对训练参数、来源、文件哈希和回合矩阵，生成 `results/` 下的运行索引、学习曲线数据、逐种子表和配对差值。`effects.csv` 保存奖励与训练漂移的交互作用，以及各策略测试时附加漂移产生的变化。
-- `verify` 使用 NumPy 读取原始轨迹，复算全部回合并输出 `segments.csv` 和 `recoveries.csv`。恢复超时的样本仅在 `first_sustained_s` 中保留实际耗时。`figures` 还需要 Matplotlib。`replay` 在 GPU 环境重建关键帧。离开运行时前将 `results/`、`dev42/`、版本和源码记录另存并校验，训练和评估的 `--archive` 仅覆盖各自阶段。
-- 旧协议复算可用 `--protocol legacy`，也可执行 `unset WHU_GO2_STUDY_PROTOCOL`。在旧批次副本上执行 `study verify --holdout` 再运行 `study figures`，可重建历史侧推超时图。
+训练时仅补齐缺失组。新工作树从头训练六组，导入后仅新增速度奖励单项组和先导分段。
+
+```bash
+python main.py ablation train --archive "$archive"
+python main.py ablation eval --archive "$archive"
+python main.py ablation verify
+python main.py ablation figures
+python main.py ablation replay
+```
+
+默认工作目录为 `outputs/runs/ablation/raw/`。换目录时为每一步传入相同的 `--study <目录>`。
+
+- `eval` 为三个种子写入 `main42`、`main43`、`main44`，每组 360 个回合。它核对训练环境、权重哈希和回合矩阵并生成 `results/` 统计表。只重建表格可用 `ablation summarize`。
+- `verify` 复算分段误差与恢复时间。`figures` 使用 Matplotlib 绘图。`replay` 在 GPU 环境重建关键帧。
+- `--archive` 分别备份训练和评估文件。离开运行时前另存并核验 `results/`、版本和源码记录。
 
 ### 中断恢复
 
@@ -116,7 +115,7 @@ python main.py train --experiment go2_reward_only --seed 42 --iterations 249 \
 
 ```bash
 export MUJOCO_GL=egl WHU_SWANLAB_WORKSPACE=local
-python main.py train --experiment go2_progress --seed 42 \
+python main.py train improved \
   --swanlab-mode offline --output outputs/verify-progress
 python main.py eval outputs/verify-progress/model_499.pt \
   --output outputs/verify-progress-evaluation

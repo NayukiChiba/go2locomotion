@@ -4,7 +4,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from go2locomotion.domain.study import DT, EPISODES, M3_METHODS, SCENES, SENSORS, STEPS
+from go2locomotion.domain.study import (
+    ABLATION_METHODS,
+    DT,
+    EPISODES,
+    SCENES,
+    SENSORS,
+    STEPS,
+)
 
 FRAME_DT = 5 * DT
 FRAMES = STEPS // 5
@@ -12,7 +19,7 @@ FRAMES = STEPS // 5
 
 @dataclass(frozen=True)
 class Playback:
-    """标识一个已完成的 M3 回合，时间单位为秒。"""
+    """标识一个已完成的消融实验回合，时间单位为秒。"""
 
     method: str
     seed: int
@@ -35,10 +42,10 @@ class Playback:
         """核对评估顺序，qpos 每十个回合只保留首个回合。"""
         scenes = ("slope",) if self.scene == "slope" else ("flat", "push")
         entries = [r for r in rows if r["scene"] in scenes]
-        columns = [(m, s, n) for m in M3_METHODS for s in scenes for n in SENSORS]
+        columns = [(m, s, n) for m in ABLATION_METHODS for s in scenes for n in SENSORS]
         col = columns.index((self.method, self.scene, self.sensor))
         if len(entries) != len(columns) * EPISODES:
-            raise ValueError("M3 轨迹对应的回合数不符")
+            raise ValueError("消融实验轨迹对应的回合数不符")
         row = entries[col * EPISODES]
         if (
             row["run"],
@@ -58,10 +65,10 @@ def play_episode(
     if (
         selection.scene not in SCENES
         or selection.sensor not in SENSORS
-        or selection.method not in M3_METHODS
+        or selection.method not in ABLATION_METHODS
         or selection.seed < 0
     ):
-        raise ValueError("回放参数与 M3 六组协议不符")
+        raise ValueError("回放参数与六组协议不符")
     if selection.at is not None and not 0 <= selection.at < STEPS * DT:
         raise ValueError("回放时间必须在 0 到 20 秒之间，不含 20 秒")
     show(batch, selection)

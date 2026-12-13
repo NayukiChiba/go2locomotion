@@ -1,4 +1,4 @@
-"""用小型合成数据检验 M3 试验矩阵、分段评分和断点备份。"""
+"""用小型合成数据检验消融实验矩阵、分段评分和断点备份。"""
 
 import hashlib
 import sys
@@ -12,8 +12,8 @@ import pytest
 from go2locomotion.api.go2_study import _plan
 from go2locomotion.application.use_cases.study import _paired_rows, run_study
 from go2locomotion.domain.study import (
+    ABLATION_METHODS,
     EPISODES,
-    M3_METHODS,
     PUSH_STEP,
     SCENES,
     SENSORS,
@@ -21,9 +21,9 @@ from go2locomotion.domain.study import (
 )
 from go2locomotion.domain.study_metrics import (
     METRICS,
+    ablation_contrasts,
     aggregate,
     command_segments,
-    m3_contrasts,
     score_episode,
     sustained_recovery,
 )
@@ -31,27 +31,30 @@ from go2locomotion.infrastructure.study.storage import FileStudyStore
 from go2locomotion.launchers import cli
 
 
-def test_reward_only_schedule():
-    plan = _plan("m3")
+def test_ablation_schedule():
+    plan = _plan("ablation")
     assert plan.evaluation_seed == 86000
     pilot, resume, *formal = plan.training()
     assert pilot.seed == resume.seed == 103
     assert resume.parent == (pilot.name, 5)
     assert resume.checkpoint == "model_9.pt"
     assert (resume.start + resume.iterations) * resume.num_envs * 24 == 15360
-    assert [trial.name for trial in formal] == [
+    assert len(formal) == 18
+    assert formal == [trial for _, group in plan.groups() for trial in group]
+    reward = [trial for trial in formal if trial.reward_only]
+    assert [trial.name for trial in reward] == [
         "reward_only42",
         "reward_only43",
         "reward_only44",
     ]
-    for trial in formal:
+    for trial in reward:
         assert trial.mode == "baseline" and trial.experiment == "go2_reward_only"
         assert trial.checkpoint == "model_499.pt"
         assert trial.iterations * trial.num_envs * 24 == 6144000
     groups = list(plan.groups())
     assert len(groups) == 3
-    for (_, group), trial in zip(groups, formal, strict=True):
-        assert tuple(t.method for t in group) == M3_METHODS
+    for (_, group), trial in zip(groups, reward, strict=True):
+        assert tuple(t.method for t in group) == ABLATION_METHODS
         assert group[3] == trial
         assert group[4].mode == group[5].mode == "drift"
     with pytest.raises(ValueError):
@@ -66,34 +69,34 @@ def test_prepare_cli(monkeypatch):
     monkeypatch.setattr(
         sys,
         "argv",
-        ["main.py", "study", "prepare", "--protocol", "m3", "--reference", "old"],
+        ["main.py", "ablation", "prepare", "--reference", "old"],
     )
     cli.run_cli()
     study.assert_called_once_with(
-        stage="prepare", study=None, protocol="m3", reference=Path("old")
+        stage="prepare", study=None, protocol="ablation", reference=Path("old")
     )
 
 
 def test_factorial_contrasts_separate_sensor_from_method():
-    seeds = _plan("m3").seeds
+    seeds = _plan("ablation").seeds
     values = dict(baseline=10, fixed=8, drift=9, reward_only=6, progress=3, balance=4)
     rows = []
     for scene, sensor, method, seed, index in product(
-        SCENES, SENSORS, M3_METHODS, seeds, range(EPISODES)
+        SCENES, SENSORS, ABLATION_METHODS, seeds, range(EPISODES)
     ):
         value = values[method] + (2 if sensor == "drift" else 0) + index
         row = dict.fromkeys(METRICS, value)
         if scene != "push" or seed == 42:
             row["recovery_s"] = ""
         rows.append(dict(scene=scene, sensor=sensor, method=method, seed=seed, **row))
-    by_seed, summary, paired = aggregate(rows, seeds, protocol="m3")
+    by_seed, summary, paired = aggregate(rows, seeds, protocol="ablation")
     assert (len(rows), len(by_seed), len(summary)) == (1080, 108, 36)
     assert {
         r["mean"]
         for r in paired
         if r["contrast"] == "reward_only-baseline" and r["metric"] == "xy_rmse"
     } == {-4}
-    effects = m3_contrasts(by_seed, seeds)
+    effects = ablation_contrasts(by_seed, seeds)
     subset = [r for r in effects if r["scene"] == "push" and r["metric"] == "xy_rmse"]
     assert len(subset) == 8
     assert {
@@ -101,14 +104,14 @@ def test_factorial_contrasts_separate_sensor_from_method():
     } == {("drift", -2), ("clean", -2)}
     assert {
         (r["method"], r["mean"]) for r in subset if r["contrast"] == "drift-clean"
-    } == {(m, 2) for m in M3_METHODS}
+    } == {(m, 2) for m in ABLATION_METHODS}
     assert all(r["d42"] == "" for r in effects if r["metric"] == "recovery_s")
     with pytest.raises(ValueError, match="回合数"):
-        aggregate(rows[:-1], seeds, protocol="m3")
+        aggregate(rows[:-1], seeds, protocol="ablation")
 
 
 def test_pairing_rejects_repeated_missing_and_wrong_model():
-    plan = _plan("m3")
+    plan = _plan("ablation")
     trial = next(plan.groups())[1][3]
     models = {trial.name: (trial, "correct")}
     row = dict.fromkeys(METRICS, "1")
@@ -169,7 +172,7 @@ def test_backup_checkpoint_is_idempotent_and_rejects_conflicts(tmp_path, monkeyp
     assert (target / source.name).read_bytes() == b"checkpoint"
 
 
-def test_m3_archive_reproduces_six_groups():
+def test_ablation_archive_reproduces_six_groups():
     """仅从版本库中的小表重算正式批次，拒绝混入开发序列。"""
     import csv
 
@@ -206,12 +209,12 @@ def test_m3_archive_reproduces_six_groups():
     assert {int(k[-1]) for k in keys} == set(range(86000, 86010))
     assert all(models[r["run"]] == r["sha256"] for r in episodes)
     seeds = (42, 43, 44)
-    by_seed, summary, paired = aggregate(episodes, seeds, protocol="m3")
+    by_seed, summary, paired = aggregate(episodes, seeds, protocol="ablation")
     for name, records in [
         ("per_seed", by_seed),
         ("summary", summary),
         ("paired", paired),
-        ("effects", m3_contrasts(by_seed, seeds)),
+        ("effects", ablation_contrasts(by_seed, seeds)),
     ]:
         for record, saved in zip(records, rows(root / (name + ".csv")), strict=True):
             assert record.keys() == saved.keys()

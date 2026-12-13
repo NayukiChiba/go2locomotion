@@ -8,6 +8,7 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: '项目文档', link: '/project/', activeMatch: '^/project/' },
+      { text: '命令速查', link: '/project/commands' },
       { text: '环境部署', link: '/deployment/colab', activeMatch: '^/deployment/' },
       { text: '课程资料', link: '/course/', activeMatch: '^/course/' }
     ],
@@ -50,13 +51,30 @@ export default defineConfig({
       ],
       '/project/': [
         {
-          text: 'Go2 运动控制',
+          text: '运行与查阅',
           items: [
             { text: '项目总览', link: '/project/' },
-            { text: '运行与复现', link: '/project/reproduction' },
-            { text: '代码结构与配置', link: '/project/architecture' },
-            { text: '策略输入与输出', link: '/project/policy' },
-            { text: '实验设计与结果', link: '/project/results' }
+            { text: '安装与复现步骤', link: '/project/reproduction' },
+            { text: '命令速查与单次运行', link: '/project/commands' },
+            { text: '批量实验命令', link: '/project/batch-commands' }
+          ]
+        },
+        {
+          text: '控制原理与实现',
+          items: [
+            { text: '控制任务、奖励与 PPO', link: '/project/control' },
+            { text: '观测、动作与模型加载', link: '/project/policy' },
+            { text: '代码结构与配置', link: '/project/architecture' }
+          ]
+        },
+        {
+          text: '实验与证据',
+          items: [
+            { text: '基线、配对设计与评分', link: '/project/protocol' },
+            { text: '六组消融与结果解读', link: '/project/results' },
+            { text: '摩擦辨识与闭环验证', link: '/project/adaptation' },
+            { text: '数据、截图与逐帧复算', link: '/project/evidence' },
+            { text: '研究依据与软件来源', link: '/project/references' }
           ]
         }
       ],

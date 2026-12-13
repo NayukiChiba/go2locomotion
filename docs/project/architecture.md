@@ -37,8 +37,27 @@
 | `go2_reward_only` | 仅增加速度误差减少量奖励 |
 | `go2_progress` | 奖励与时变零偏组合 |
 | `go2_balance` | 在组合组基础上提高偏航权重 |
+| `go2_cpu_smoke` | 在已有完整训练依赖时，用两个 CPU 环境做一轮诊断。基础复核安装不含 mjlab，正式流程仍需 GPU |
 
-单次 `train` 只运行一个种子。即使实验文件中列出多个种子，批量调度也由 `study` 协议负责。
+单次 `train` 只运行一个种子。`ablation train` 使用正式配置里的种子列表，`adaptive train` 读取辨识设置，`study train` 对应历史实验。
+
+### 从一个选项追到实现
+
+| 修改目标 | 配置或参数 | 实际检查位置 |
+| --- | --- | --- |
+| 启动时选择依赖组合 | `pyproject.toml` 的项目依赖、uv 源与训练列表 | `main.py` 在导入依赖前分派 setup，`launchers/setup.py` 检查驱动及导入 |
+| 下载与本地文件保护 | `outputs/runs/reproduction.json`、`download --file` | `api/download.py` 选择根目录，`infrastructure/reproduction.py` 校验大小、路径与摘要 |
+| 切换训练条件 | `configs/go2_training.yaml` 和实验覆盖文件 | `api/go2_training.py` 构造训练计划，`domain/go2.py` 校验倍率、噪声和训练规模 |
+| 修改配对矩阵 | `configs/go2_study.yaml`、`domain/study.py` | `api/go2_study.py` 交叉核对预算，`application/use_cases/study.py` 核验清单和配对回合 |
+| 查一项指标的来源 | `infrastructure/study/evaluation.py` 写入原始量 | `domain/study_metrics.py` 定义回合评分、分段、恢复和聚合 |
+| 检查模型入选原因 | `outputs/runs/identification/selection.json` | `domain/adaptation.py` 的 `identified` 与 `select_policy` 分别决定能否训练和能否入选 |
+
+### 配置问题排查
+
+- **改了 YAML，训练值没有变化**。检查实验覆盖文件、根目录 `.env` 和进程环境。加载器把文件名与嵌套字段大写并用下划线连接，例如 `WHU_GO2_TRAINING_NUM_ENVS` 对应并行数。配置在导入时读取，修改后重开进程。
+- **改了快照，下一次运行没有变化**。`configs/snapshots/go2_baseline_audit/` 保留当时框架展开后的环境和算法参数。新实验从模块配置和覆盖文件读取。
+- **加了新方法但评估记录不匹配**。方法顺序同时决定评估列、统计配对和回放姿态列。修改分组时一起检查序列化顺序、图例、配对规则与测试。使用新工作目录并保留旧清单。
+- **想改发布版本中的数值**。先在独立目录复跑并验证新结果。修改冻结文件后，已发布的哈希和检查点引用将不再匹配。
 
 ## 运行产物与版本
 

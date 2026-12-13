@@ -2,6 +2,8 @@
 
 以下命令从项目根目录执行。Mac 可以复核数据、加载策略和回放轨迹。正式仿真、策略重训和独立控制回合使用 Linux、CUDA 与 EGL。已完成的正式实验使用 Google Colab T4。
 
+[单次命令和参数](./commands.md) · [批处理阶段与选项](./batch-commands.md) · [数据文件和独立复算](./evidence.md)
+
 ## 在 CPU 上核对实验结果
 
 新克隆的仓库在 macOS 或 Linux 运行以下命令即可复现已有实验的指标。下载和回放都无需登录 Google Drive 或 SwanLab。

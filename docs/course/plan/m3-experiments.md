@@ -2,7 +2,7 @@
 
 **目标是在 2027 年 1 月 3 日前回答三个问题，并锁定可复核的数据。** Go2 怎样才能跟上前进指令？训练时模拟陀螺仪漂移能否提供额外收益？改善转向需要付出多少速度和稳定性代价？在这三项对照完成后，再检验能否从运动历史估计地面条件，帮助策略适应不同摩擦。
 
-[基线与评估协议](./m2-baseline.md#m2-5) · [12 月 12 日实验记录](./go2study.md) · [训练和评估入口](../deployment/go2study.md) · [课程实验要求](../requirements/technical.md)
+[基线与评估协议](./m2-baseline.md#m2-5) · [12 月 12 日实验记录](./go2study.md) · [训练和评估入口](../../deployment/go2study.md) · [课程实验要求](../requirements/technical.md)
 
 ## 12 月 13 日主实验结果 {#next}
 
@@ -21,13 +21,13 @@
 
 前四列指标取平地附加漂移条件。每个训练种子先对 10 个回合求均值，再对 3 个种子等权平均。侧推单独统计，恢复要求连续达标且在 3 秒内完成。所有 1,080 个正式回合都跑满 20 秒。
 
-![六种策略的前进速度和偏航跟踪曲线](../../outputs/figures/go2study-m3-20261213-01/results/tracking.png)
+![六种策略的前进速度和偏航跟踪曲线](../../../outputs/figures/go2study-m3-20261213-01/results/tracking.png)
 
 ### MuJoCo 原生窗口回放 {#viewer}
 
 下图由 macOS 直接截取 MuJoCo 3.11.0 查看器窗口。模型为 `progress42/model_499.pt`，训练种子 42，评估种子 86000，测试条件为附加陀螺仪漂移。窗口逐帧读取云端评估时保存的机器人位置、朝向和关节角。侧推在第 5 秒施加，本回合在扰动后 1.48 秒满足恢复条件。图中 5.3 秒处仍在恢复。
 
-![图 1　Go2 在平地受到侧推后 0.3 秒的 MuJoCo 原生窗口截图](../../outputs/figures/go2study-m3-20261213-01/viewer/mujoco_push_02.png)
+![图 1　Go2 在平地受到侧推后 0.3 秒的 MuJoCo 原生窗口截图](../../../outputs/figures/go2study-m3-20261213-01/viewer/mujoco_push_02.png)
 
 **表 1　原生窗口截图与记录时刻**　每张 PNG 为 1960 × 1338 像素。每行按文件编号 01 至 04 排列，时间单位为秒。
 
@@ -37,7 +37,7 @@
 | 侧推 | `mujoco_push_` | 4.8 | 5.3 | 5.7 | 6.4 |
 | 4° 上坡 | `mujoco_slope_` | 1.7 | 4.8 | 8.4 | 12.8 |
 
-全部窗口原图与 `frames.csv` 保存在 `outputs/figures/go2study-m3-20261213-01/viewer/`。索引记录了截图、权重及源轨迹的 SHA-256，以及从零开始的帧号与列号。按[本地回放说明](../deployment/go2study.md#play)运行 `python main.py play --at 5.3` 可以检查图 1 的姿态。
+全部窗口原图与 `frames.csv` 保存在 `outputs/figures/go2study-m3-20261213-01/viewer/`。索引记录了截图、权重及源轨迹的 SHA-256，以及从零开始的帧号与列号。按[本地回放说明](../../deployment/go2study.md#play)运行 `python main.py play --at 5.3` 可以检查图 1 的姿态。
 
 ### 哪一项改动起作用
 
@@ -46,9 +46,9 @@
 - **转向改善伴随取舍。** `balance` 相对 `progress` 的偏航 RMSE 三个种子均下降。左转与右转两段分别从 0.312、0.219 降至 0.139、0.147 rad/s。水平误差均值增加 0.010 m/s，动作变化变大。种子 42、漂移测试 86008 的恢复耗时 3.14 秒，超过阈值。原批次两次超时分别为 3.14 和 3.02 秒，单独保存在 `holdout_recoveries.csv`。
 - **仍有超调。** `progress` 在 4–8 秒和 16–20 秒两段 0.8 m/s 指令的末秒平均超速分别为 0.154、0.140 m/s。`fixed` 三个种子都比基线更准，恢复率不变，偏航与姿态表现较好，但平均前进仅 0.151 m/s。以上结论仅适用于当前仿真协议和三个训练种子。
 
-![侧推超时样本的横向速度和倾角，红线是三秒截止时间](../../outputs/figures/go2study-m3-20261213-01/results/recovery.png)
+![侧推超时样本的横向速度和倾角，红线是三秒截止时间](../../../outputs/figures/go2study-m3-20261213-01/results/recovery.png)
 
-**入口约定。** 日常训练和评估仍各用一条命令 `python main.py train`、`python main.py eval`。下文的带参示例用于复核单组设置。批量实验在 `configs/go2_study.yaml` 中保留默认的 `legacy` 协议。设置 `WHU_GO2_STUDY_PROTOCOL=m3` 或显式传入 `--protocol m3`，再用 [M3 分阶段命令](../deployment/go2study.md#m3) 运行。
+**入口约定。** 日常训练和评估仍各用一条命令 `python main.py train`、`python main.py eval`。下文的带参示例用于复核单组设置。批量实验在 `configs/go2_study.yaml` 中保留默认的 `legacy` 协议。设置 `WHU_GO2_STUDY_PROTOCOL=m3` 或显式传入 `--protocol m3`，再用 [M3 分阶段命令](../../deployment/go2study.md#m3) 运行。
 
 **执行顺序。** 第 1–3 节和第 5 节记录本轮的实验设计。第 4 节记录由独立验证决定是否继续的在线辨识实验。第 6 节记录复算入口及剩余交付项。
 
@@ -71,7 +71,7 @@
 
 已有 `progress` 同时使用时变零偏和速度奖励。新增组 `reward_only` 使用 `configs/experiments/go2_reward_only.yaml`，训练观测为 `baseline`，保留与 `progress` 相同的速度奖励权重 4。单次训练用 `python main.py train --experiment go2_reward_only`。
 
-在[训练环境](../deployment/colab/robot-training.md#experiment-configs)中，`python main.py study train --protocol m3` 会依次运行先导、断点恢复和三次正式训练。传入 `--archive` 可在运行时同步权重。先导和恢复各自保存清单，不进入正式评估。
+在[训练环境](../../deployment/colab/robot-training.md#experiment-configs)中，`python main.py study train --protocol m3` 会依次运行先导、断点恢复和三次正式训练。传入 `--archive` 可在运行时同步权重。先导和恢复各自保存清单，不进入正式评估。
 
 1. **先导检查。** 检查 `run.json` 中的 `mode=baseline`、`progress_weight=4`、`angular_tracking_factor=1`、`action_rate_factor=1`。确认动作、观测、奖励和损失均为有限值。用同一配置从 `model_5.pt` 再训练 4 轮，核对累计步数从 9,216 到 15,360，终点为 `model_9.pt`。单独保存先导记录。
 2. **正式训练。** 每个种子从头训练，512 个环境每轮各采 24 步，共 500 轮。第 300 轮对应的门槛后随重置扩展速度指令，每 50 轮保存一次。每个种子 6,144,000 步，统一取 `model_499.pt`，不按回报挑选检查点。
@@ -213,7 +213,7 @@ python main.py eval "$baseline" "$fixed" "$drift" "$reward_only" "$progress" "$b
 - 每回合计算机身水平速度 RMSE、偏航角速度 RMSE、倾角 RMS、平均前进速度、相邻动作差的 L2 范数、对角支撑率和切换频率。计入终止步，剔除自动重置后的帧。报告有效时长、完成率和终止原因。
 - 跑满 20 秒且未提前终止算完成。侧推后 3 秒内，横向速度绝对值低于 0.15 m/s、倾角低于 8°，连续保持 0.5 秒并完成回合才算恢复。恢复时间只统计成功回合，同时列出成功数和分母，无成功样本时留空。
 - 每格先对 10 个回合求均值，再对 3 个训练种子求均值和样本方差。逐个种子列出配对差值，三个方向不一致时如实报告。失败率与误差并列，不把 30 个回合当作 30 次独立训练。
-- 预先固定展示种子 42 和评估种子 86000。另列带有明确失败原因的回合。结论只覆盖当前仿真任务、指令和采样范围。[指标定义](../deployment/go2study.md#设计与统计)
+- 预先固定展示种子 42 和评估种子 86000。另列带有明确失败原因的回合。结论只覆盖当前仿真任务、指令和采样范围。[指标定义](../../deployment/go2study.md#设计与统计)
 
 ### 预算与排期
 
@@ -237,7 +237,7 @@ python main.py eval "$baseline" "$fixed" "$drift" "$reward_only" "$progress" "$b
 - 以 `289d8f22ce58dd31121d19df2aaefa11b9450dc4` 为起点。实际运行包含工作树修改。Drive 中 `m3-train.tgz`、`m3-compare.tgz`、`m3-report.tgz` 按部署顺序保留源码与配置，分别用于启动训练、导入对照、完成复核和制图。三份的 PPO、环境、奖励和训练 YAML 相同。最后一份对应本次评估代码。`revision.txt` 仅记录起始提交。
 - Drive 目录为 `MyDrive/go2locomotion/outputs/go2study-m3-20261213-01/`。共 134 项校验记录，其中 36 份权重含先导 2 份、续训 1 份、三次正式训练 33 份。15 个复用终点留在原批次 `go2study-20261212-121328`，按该批次哈希导入。六组模型使用相同的 Unitree 提交、mjlab、PyTorch、RSL-RL 和 MuJoCo 版本。
 - 仓库 `outputs/runs/go2study-m3-20261213-01/` 下的 `SHA256SUMS` 对应 Drive，`swanlab.csv` 记录新增的五个分段。图表目录为 `outputs/figures/go2study-m3-20261213-01/results/`。`runs.csv` 对应 18 个终点，`training.csv` 有 9,000 轮，`per_seed.csv` 包含 108 个组合。`paired.csv` 保存逐种子差值，`effects.csv` 保存交互和测试漂移的影响。
-- 本地已用新旧原始数据重算并与云端核对。[按部署指南](../deployment/go2study.md#m3) 准备好历史权重，确保新批次的 `raw/` 有新增运行的日志、清单、终点及三个 `main*` 轨迹目录。仅有 Git 小表时，运行 `uv run pytest -q tests/test_m3.py tests/test_study_archive.py` 复算统计。
+- 本地已用新旧原始数据重算并与云端核对。[按部署指南](../../deployment/go2study.md#m3) 准备好历史权重，确保新批次的 `raw/` 有新增运行的日志、清单、终点及三个 `main*` 轨迹目录。仅有 Git 小表时，运行 `uv run pytest -q tests/test_m3.py tests/test_study_archive.py` 复算统计。
 
 ```bash
 root=outputs/runs/go2study-m3-20261213-01/raw

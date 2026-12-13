@@ -15,7 +15,7 @@ uv --no-config pip install --python /content/env/bin/python --torch-backend cu12
 
 要复现 12 月 12 日的旧批次，运行 `python main.py study run`，依次执行传感器审计、训练、评估、统计、绘图和回放。默认工作目录为 `outputs/runs/go2study/raw/`，主实验与补充试验分别写入 `results/` 和 `holdout/`。使用独立空目录复跑。训练阶段会跳过有完整清单和权重的训练，遇到不完整记录则退出。批量评估复用已通过检查的回合表，单次评估要求新目录。重跑前请保留原始目录以免混合不同版本。实验默认写入离线 SwanLab 和 TensorBoard，项目密钥无需上传到 Colab。
 
-## 在 Mac 上回放 M3 轨迹 {#play}
+## 在 Mac 上回放主批次轨迹 {#play}
 
 在已经准备好模型和轨迹的项目目录运行 `uv run --extra play python main.py play`。已激活带 `play` 依赖的虚拟环境时，可直接运行 `python main.py play`。macOS 启动器会自动切换到同一环境的 `mjpython`。默认播放侧推测试，20 秒后循环。按空格暂停或继续，鼠标拖动旋转视角，滚轮缩放，关闭窗口结束。
 
@@ -44,9 +44,9 @@ cp .cache/unitree/LICENSE .cache/unitree_go2/
 
 从 Drive 的 `MyDrive/go2locomotion/outputs/go2study-m3-20261213-01/main42/` 取回 `episodes.csv`、`level.npz`、`slope.npz`，放入 `outputs/runs/go2study-m3-20261213-01/raw/main42/`。种子 43、44 分别使用 `main43`、`main44`。原始轨迹和模型资产在本地保留，Git 中的 `SHA256SUMS` 用于校验归档。程序按清单核验所选文件并检查回合与关节顺序。
 
-## M3 六组复核 {#m3}
+## 六组配对复核 {#m3}
 
-`train` 运行一次训练。`study train` 按选定的实验协议依次运行多个训练，自动核对先导和续训的清单。单独评估用 `eval`，按训练种子配对评估用 `study batch`。M3 只新增 `reward_only` 的训练，另外五组从原批次导入。旧协议仍是默认值，M3 使用独立的输出目录。
+`train` 运行一次训练。`study train` 按选定的实验协议依次运行多个训练，自动核对先导和续训的清单。单独评估用 `eval`，按训练种子配对评估用 `study batch`。六组协议只新增 `reward_only` 的训练，另外五组从原批次导入。旧协议仍是默认值，六组协议使用独立的输出目录。
 
 下例使用已挂载 Google Drive 的免费 Colab GPU。在同一 Bash 终端设置一次变量。归档目录必须是新批次，首次运行前确认历史数据在 `$base` 下。也可以将环境变量换为每条 study 命令的 `--protocol m3`。
 
@@ -122,7 +122,7 @@ python main.py eval outputs/verify-progress/model_499.pt \
   --output outputs/verify-progress-evaluation
 ```
 
-已有权重时只运行第二个命令，替换权重路径即可。需保留训练时的 `run.json`，可与权重同目录，也可放在标准模型目录对应的日志目录下。每个模型共跑 60 个回合。使用官方 Actor 前向与随检查点保存的观测归一化。输入为 47 维，输出为 12 个关节的位置偏移指令，控制频率 50 Hz。[逐维定义、关节顺序、奖励和随机化](../plan/m2-baseline.md#m2-1)。
+已有权重时只运行第二个命令，替换权重路径即可。需保留训练时的 `run.json`，可与权重同目录，也可放在标准模型目录对应的日志目录下。每个模型共跑 60 个回合。使用官方 Actor 前向与随检查点保存的观测归一化。输入为 47 维，输出为 12 个关节的位置偏移指令，控制频率 50 Hz。[逐维定义和关节顺序](../project/policy.md#observations)。
 
 ## 补充对照
 
@@ -130,7 +130,7 @@ python main.py eval outputs/verify-progress/model_499.pt \
 
 ## 设计与统计
 
-- 三种原始设置共用 `go2_baseline_formal`，分别选择 `baseline`、`fixed`、`drift`。第四组 `go2_progress` 在 drift 上增加权重 4 的速度项。训练种子 42、43、44，512 环境 × 24 步 × 500 次 PPO 更新，取零基索引 499 的权重。课程在 300 次更新对应的阈值后随重置生效。
+- 三种原始设置共用 `go2_baseline_formal`，分别选择 `baseline`、`fixed`、`drift`。第四组 `go2_progress` 在 drift 上增加权重 4 的速度项。训练种子 42、43、44，512 环境 × 24 步 × 500 次 PPO 更新，取零基索引 499 的权重。指令范围在第 300 轮后随重置扩展。
 - 固定、漂移组均采用 0.10 rad/s 的平稳标准差，漂移相关时间 3 s。仅修改 Actor 角速度。种子 103 供先导训练和断点恢复，102 供传感器审计。每个基线的 `model_250.pt` 分出两支，各续训 50 次，动作变化项分别为 −0.05、−0.025。
 - 评估关闭训练时的随机物理扰动和随机初始位姿，保留 Actor 原始均匀白噪声。clean 表示只有白噪声，drift 额外叠加时变角速度零偏。评估种子 84000–84009 确定白噪声、零偏和侧推方向，各组配对。20 秒内每 4 秒切换一次前向指令，依次为 0.4、0.8、0.5、0.6、0.8 m/s。第三、四段偏航指令为 +0.45、−0.40 rad/s，其余为零。横移指令始终为零。
 - 三个场景为平地、平地第 5 秒给机身横向速度叠加 ±0.5 m/s、世界正 x 方向上升 4° 的平面。20 秒未提前终止算完成。侧推后 3 秒内满足横向速度绝对值 <0.15 m/s 和倾角 <8° 持续 0.5 秒且完成回合算恢复。恢复时间记至首次满足持续条件的末步，只在成功样本中计算。

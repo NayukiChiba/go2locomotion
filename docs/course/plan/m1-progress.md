@@ -21,6 +21,6 @@ Colab Tesla T4，Python 3.13.16，PyTorch 2.9.1+cu128，CUDA 12.8，mjlab 1.6.0�
 
 ## 产物与待验收项
 
-本地归档 `m1-go2-c4b8bfd.tar.gz` 和 `m1-go2-40c3b95-swanlab.tar.gz` 含检查点、参数快照、原始日志、依赖清单、仿真与推理报告，以及 `acceptance.json`。本轮在同一个 Colab 运行时通过独立进程恢复。Google Drive 等待账号授权，归档后再用新运行时完成恢复验收。 [复现命令](../deployment/colab/robot-training.md#go2-ppo-smoke) · [M1 验收 Issue](https://github.com/NayukiChiba/go2locomotion/issues/4)
+本地归档 `m1-go2-c4b8bfd.tar.gz` 和 `m1-go2-40c3b95-swanlab.tar.gz` 含检查点、参数快照、原始日志、依赖清单、仿真与推理报告，以及 `acceptance.json`。本轮在同一个 Colab 运行时通过独立进程恢复。Google Drive 等待账号授权，归档后再用新运行时完成恢复验收。 [复现命令](../../deployment/colab/robot-training.md#go2-ppo-smoke) · [M1 验收 Issue](https://github.com/NayukiChiba/go2locomotion/issues/4)
 
 M2 在同一基线版本上先核对观测、动作及奖励，再通过更长试跑选择并行环境数和训练预算。 [M2 阶段计划](./m2-baseline.md)

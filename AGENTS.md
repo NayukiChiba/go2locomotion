@@ -20,10 +20,6 @@
 | 技能 | 适用事项 |
 | --- | --- |
 | [SwanLab Skill](.agent/skills/swanlab-skill/SKILL.md) | 用 SDK 记录实验，用 CLI 查询指标及日志，以及绘制和比较实验曲线 |
-| [Kaggle CLI](.agent/skills/kaggle-cli/SKILL.md) | 登录 Kaggle、提交和监控 Notebook、下载检查点与日志 |
-| [Kaggle Hackathon Judging](.agent/skills/kaggle-skills/hackathon-judging/SKILL.md) | 审阅和评估 Kaggle Hackathon 作品 |
-| [Kaggle Standardized Agent Exam](.agent/skills/kaggle-skills/kaggle-standardized-agent-exam/SKILL.md) | 参加 Kaggle Agent 标准化评测 |
-| [Kaggle Benchmarks](.agent/skills/kaggle-skills/write-kaggle-benchmarks/SKILL.md) | 编写、运行和管理 Kaggle Benchmark 任务 |
 
 ## 项目结构
 
@@ -44,21 +40,21 @@ configs/                  # 按模块维护的运行配置
 ├── go2_training.yaml     # PPO 分段训练及观测噪声参数
 └── swanlab.yaml          # 实验记录的工作空间和项目配置
 docs/
-├── index.md              # 课程文档首页
-├── requirements/         # 赛道、实验要求、进度和提交规范
+├── index.md              # 项目文档首页
+├── project/              # 运行、架构、策略和实验结果
+├── course/               # 课程全流程与核对表，含 requirements/ 和 plan/
 ├── deployment/           # 云端环境、日志和续训操作指南
 └── .vitepress/           # 站点配置与文档导航
 notebooks/
-├── colab/                # Colab Go2 训练与续训入口
-└── kaggle/               # Kaggle 训练与 Notebook 版本提交入口
+└── colab/                # Colab Go2 训练与续训入口
 tests/
 ├── colab/                # GPU 和 Google Drive 验证 notebook
 └── swanlab/              # 实验登录及指标上传验证 notebook
 ```
 
 - 在所需环境中从根目录执行 `python main.py <command>`。业务代码放在 `src/go2locomotion/`，按职责区分领域、应用、基础设施、接口和启动层。依赖从外层指向内层。
-- `README.md` 提供仓库简介和开发入口。课程要求集中在 `docs/requirements/`，实验环境操作说明集中在 `docs/deployment/`。
-- 核对课程约束时，从[作业总览](docs/requirements/index.md)进入。配置 Colab、挂载 Drive、记录实验或恢复训练时，查阅[环境部署指南](docs/deployment/colab.md)。
+- `README.md` 提供仓库简介和开发入口。项目使用和复现说明放在 `docs/project/`。课程材料从 `docs/course/` 进入，课程要求集中在 `docs/course/requirements/`，实验环境操作说明集中在 `docs/deployment/`。
+- 核对课程约束时，从[课程全流程](docs/course/index.md)进入。配置 Colab、挂载 Drive、记录实验或恢复训练时，查阅[环境部署指南](docs/deployment/colab.md)。
 
 ## 配置管理
 

@@ -2,60 +2,80 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'Go2 四足机器人强化学习运动控制',
-  description: '强化学习与机器人控制课程项目文档',
+  description: 'Go2 强化学习运动控制的安装、复现、模型接口与实验结果',
   lang: 'zh-CN',
   base: process.env.DOCS_BASE || '/',
   themeConfig: {
     nav: [
-      { text: '首页', link: '/' },
-      { text: '具身智能大作业', link: '/requirements/', activeMatch: '^/requirements/' },
-      { text: '项目路线图', link: '/plan/', activeMatch: '^/plan/' },
-      { text: '环境部署', link: '/deployment/colab', activeMatch: '^/deployment/' }
+      { text: '项目文档', link: '/project/', activeMatch: '^/project/' },
+      { text: '环境部署', link: '/deployment/colab', activeMatch: '^/deployment/' },
+      { text: '课程资料', link: '/course/', activeMatch: '^/course/' }
     ],
     sidebar: {
-      '/requirements/': [
+      '/course/': [
         {
-          text: '具身智能大作业',
+          text: '课程资料',
           items: [
-            { text: '作业总览', link: '/requirements/' },
-            { text: '赛道与选题', link: '/requirements/tracks' },
-            { text: '技术与实验要求', link: '/requirements/technical' },
-            { text: '进度与评分', link: '/requirements/schedule' },
-            { text: '提交与学术规范', link: '/requirements/submission' }
+            { text: '课程全流程', link: '/course/' },
+            { text: '论文与提交核对表', link: '/course/checklist' }
           ]
         },
         {
-          text: '查阅资料',
+          text: '作业要求',
+          collapsed: false,
           items: [
-            { text: '常见问题', link: '/requirements/faq' },
-            { text: '参考论文', link: '/requirements/references' },
-            { text: '术语表', link: '/requirements/glossary' }
+            { text: '作业总览', link: '/course/requirements/' },
+            { text: '赛道与选题', link: '/course/requirements/tracks' },
+            { text: '技术与实验要求', link: '/course/requirements/technical' },
+            { text: '进度与评分', link: '/course/requirements/schedule' },
+            { text: '提交与学术规范', link: '/course/requirements/submission' },
+            { text: '常见问题', link: '/course/requirements/faq' },
+            { text: '参考论文', link: '/course/requirements/references' },
+            { text: '术语表', link: '/course/requirements/glossary' }
+          ]
+        },
+        {
+          text: '课程阶段计划',
+          collapsed: false,
+          items: [
+            { text: '阶段进展与路线图', link: '/course/plan/' },
+            { text: 'M1 环境跑通', link: '/course/plan/m1-environment' },
+            { text: 'M1 进展说明', link: '/course/plan/m1-progress' },
+            { text: 'M2 基线与改进方案', link: '/course/plan/m2-baseline' },
+            { text: 'M3 速度跟踪与消融', link: '/course/plan/m3-experiments' },
+            { text: 'Go2 对照实验记录', link: '/course/plan/go2study' },
+            { text: 'M4 最终提交', link: '/course/plan/m4-submission' }
           ]
         }
       ],
-      '/plan/': [
+      '/project/': [
         {
-          text: '项目路线图',
+          text: 'Go2 运动控制',
           items: [
-            { text: '总览', link: '/plan/' },
-            { text: 'M1 环境跑通', link: '/plan/m1-environment' },
-            { text: 'M2 基线结果与改进方案', link: '/plan/m2-baseline' },
-            { text: 'M3 速度跟踪改进与实验计划', link: '/plan/m3-experiments' },
-            { text: 'Go2 对照实验记录', link: '/plan/go2study' },
-            { text: 'M4 最终提交', link: '/plan/m4-submission' }
+            { text: '项目总览', link: '/project/' },
+            { text: '运行与复现', link: '/project/reproduction' },
+            { text: '代码结构与配置', link: '/project/architecture' },
+            { text: '策略输入与输出', link: '/project/policy' },
+            { text: '实验设计与结果', link: '/project/results' }
           ]
         }
       ],
       '/deployment/': [
         {
-          text: 'Colab 环境部署',
+          text: '训练环境',
           items: [
-            { text: '部署总览', link: '/deployment/colab' },
+            { text: '本地 NVIDIA GPU', link: '/deployment/local-gpu' },
+            { text: 'Google Colab', link: '/deployment/colab' },
+            { text: '批量实验与回放', link: '/deployment/go2study' }
+          ]
+        },
+        {
+          text: 'Colab 操作指南',
+          items: [
             { text: '在 VS Code 连接 Colab GPU', link: '/deployment/colab/connect-gpu' },
             { text: '挂载 Google Drive', link: '/deployment/colab/mount-drive' },
             { text: '用 SwanLab 记录实验', link: '/deployment/colab/swanlab' },
             { text: '跑通保存和断点续训', link: '/deployment/colab/resume-training' },
-            { text: '复现 Go2 对照实验', link: '/deployment/go2study' },
             { text: '接入正式机器人训练', link: '/deployment/colab/robot-training' }
           ]
         }

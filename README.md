@@ -25,9 +25,13 @@ VS Code 安装 Python Debugger 后，在“运行和调试”中选择“Go2 训
 
 [训练、评估和回放命令](docs/deployment/go2study.md) · [三种子实验记录](docs/plan/go2study.md) · [结果和图表](outputs/figures/go2study-20261212-121328/)
 
-在已安装仿真依赖的 T4 环境下运行 `python main.py study run`，可复现基线、传感器零偏、速度奖励、角速度调权和动作惩罚消融。单独训练可选择 `go2_baseline_formal`、`go2_progress` 或 `go2_balance`。
+在已安装仿真依赖的 T4 环境下运行 `python main.py study run`，可复现基线、传感器零偏、速度奖励、角速度调权和动作惩罚消融。单独训练可选择 `go2_baseline_formal`、`go2_reward_only`、`go2_progress` 或 `go2_balance`。
 
-[实验时间线和归档说明](docs/plan/go2study.md#archive) · [运行与模型索引](outputs/runs/go2study-20261212-121328/swanlab.csv)。在普通开发环境中运行 `uv run pytest -q tests/test_study.py tests/test_study_archive.py`，无需 GPU 或云端凭据。
+[M3 主实验结论](docs/plan/m3-experiments.md#next) · [六组图表](outputs/figures/go2study-m3-20261213-01/results/) · [运行索引](outputs/runs/go2study-m3-20261213-01/swanlab.csv)
+
+[M3 六组复核](docs/deployment/go2study.md#m3) 使用独立协议。`python main.py study train --protocol m3` 执行速度奖励单项的先导、恢复和三种子训练。准备好另外五组的历史终点后，用 `python main.py study batch --protocol m3` 进行配对评估。
+
+[实验时间线和归档说明](docs/plan/go2study.md#archive) · [运行与模型索引](outputs/runs/go2study-20261212-121328/swanlab.csv)。在普通开发环境中运行 `uv run pytest -q tests/test_study.py tests/test_study_archive.py tests/test_m3.py`，无需 GPU 或云端凭据。
 
 ## 云端算力安排
 

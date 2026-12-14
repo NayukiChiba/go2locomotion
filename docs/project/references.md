@@ -2,21 +2,24 @@
 
 本项目在 Unitree 的 Go2 平地任务上复现 PPO 训练，并自行实现奖励、零偏、消融协议和摩擦辨识。本页区分哪些来自上游仓库，哪些由本项目新增，并给出正式实验使用的版本。逐条论文引用与课程讲义来源见[参考论文](../course/requirements/references.md)。
 
-## 上游任务与框架
+## 第三方来源与许可
 
-正式实验固定在下列版本。安装方式见[环境部署](../deployment/go2study.md)，`pyproject.toml` 的 `[tool.go2locomotion.setup]` 保存训练依赖的精确版本。
+下表列出正式实验使用的上游任务、模型和软件版本。训练依赖固定在 `pyproject.toml` 的 `[tool.go2locomotion.setup]` 中，安装步骤见[环境部署](../deployment/go2study.md)。
 
-| 来源 | 版本或提交 | 本项目使用范围 |
-| --- | --- | --- |
-| [Unitree RL mjlab](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/f954f6e28d214153a340e43e475853cbcc16df88) | `f954f6e` | `Unitree-GO2-Flat` 任务、Go2 模型资产、基线奖励与训练配置 |
-| [mjlab](https://github.com/mujocolab/mjlab/tree/v1.6.0) | 1.6.0 | 并行环境与任务注册 |
-| [RSL-RL](https://github.com/leggedrobotics/rsl_rl/tree/v5.4.2) | 5.4.2 | PPO、Actor-Critic 网络与 rollout |
-| [MuJoCo](https://github.com/google-deepmind/mujoco) | 3.11.0 | CPU 回放、姿态恢复与闭环验证 |
-| [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp) | 3.11.0，Warp 1.19.0 | GPU 并行物理与训练仿真 |
-| [PyTorch](https://pytorch.org/) | 2.9.1，CUDA 12.8 | 网络定义、推理与导出 |
-| [SwanLab](https://github.com/SwanHubX/SwanLab) | 0.10.7 | 训练与评估记录 |
+| 来源 | 版本或提交 | 许可 | 本项目使用范围 |
+| --- | --- | --- | --- |
+| [Unitree RL mjlab](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/f954f6e28d214153a340e43e475853cbcc16df88) | `f954f6e` | Apache-2.0 | `Unitree-GO2-Flat` 任务、Go2 模型、基线奖励与训练配置 |
+| [mjlab](https://github.com/mujocolab/mjlab/tree/v1.6.0) | 1.6.0 | Apache-2.0 | 并行环境、任务注册、物理随机化与评估接口 |
+| [RSL-RL](https://github.com/leggedrobotics/rsl_rl/tree/v5.4.2) | 5.4.2 | BSD-3-Clause | PPO、Actor-Critic 网络、观测标准化与轨迹采样 |
+| [MuJoCo](https://github.com/google-deepmind/mujoco) | 3.11.0 | Apache-2.0 | CPU 原生回放、姿态恢复与闭环验证 |
+| [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp) | 3.11.0 | Apache-2.0 | GPU 并行物理仿真与训练采样 |
+| [NVIDIA Warp](https://github.com/NVIDIA/warp) | 1.19.0 | Apache-2.0 | 并行接触求解 |
+| [PyTorch](https://github.com/pytorch/pytorch) | 2.9.1，CUDA 12.8 | BSD 风格 | 网络定义、训练、推理与 TorchScript 导出 |
+| [SwanLab](https://github.com/SwanHubX/SwanLab) | 0.10.7 | Apache-2.0 | 离线训练日志与评估记录 |
 
-Go2 的 XML、网格和随附许可证在 `.cache/unitree_go2/`，下载命令会一并安装。上游代码按其仓库许可证使用，本项目自身代码采用 MIT 许可证。
+GitHub Release 的复核数据包包含上述 Unitree 版本中未经修改的 Go2 XML 和网格文件。[下载命令](./commands.md#download)将它们安装到 `.cache/unitree_go2/`，随附的 Apache-2.0 许可证位于 `.cache/unitree_go2/LICENSE`。
+
+发布的策略权重由本项目在 Go2 仿真中训练。项目代码在 `pyproject.toml` 中声明使用 MIT 许可证，第三方代码和模型各自沿用上游许可。
 
 ## 本项目新增的部分
 

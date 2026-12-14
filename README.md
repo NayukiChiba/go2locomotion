@@ -115,4 +115,4 @@ python main.py export
 python main.py smoke
 ```
 
-[运行与复现](docs/project/reproduction.md) · [模型输入输出](docs/project/policy.md) · [完整项目文档](docs/project/index.md) · [第三方来源与许可](THIRD_PARTY_NOTICES.md)
+[运行与复现](docs/project/reproduction.md) · [模型输入输出](docs/project/policy.md) · [完整项目文档](docs/project/index.md) · [第三方来源与许可](docs/project/references.md#第三方来源与许可)

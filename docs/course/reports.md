@@ -6,12 +6,20 @@
 
 | 论文 | 页数 | 主要问题 | 对应材料 |
 | --- | ---: | --- | --- |
-| M1《Go2 四足机器人仿真与策略训练环境验证》 | 1 | 如何确认仿真、训练、保存、推理及恢复使用同一套输入输出 | [短训与续训](../project/protocol.md#pilot)、[运行记录](./plan/m1-progress.md) |
-| M2《Go2 速度跟踪基线复现与改进方案》 | 2 | 能持续小跑的策略为何明显欠速，放松动作变化惩罚有没有帮助 | [基线及配对差](../project/protocol.md#history)、[奖励设计](../project/control.md#progress) |
-| M3《四足机器人速度跟踪策略的消融与闭环验证》 | 13 | 哪项改进起作用，水平精度、转向和抗扰如何权衡 | [六组消融](../project/results.md)、[辨识与闭环](../project/adaptation.md) |
-| 终稿《四足机器人速度跟踪与足端摩擦辨识研究》 | 21 | 综合前述证据，确定最终模型并界定结论的适用范围 | [模型接口](../project/policy.md)、[逐帧复算](../project/evidence.md)、[提交核对表](./checklist.md) |
+| M1《Go2 四足机器人仿真与策略训练环境验证》 | 3 | 如何确认仿真、训练、保存、推理及恢复使用同一套输入输出 | [短训与续训](../project/protocol.md#pilot)、[运行记录](./plan/m1-progress.md) |
+| M2《Go2 速度跟踪基线复现与改进方案》 | 9 | 能持续小跑的策略为何明显欠速，放松动作变化惩罚有没有帮助 | [基线及配对差](../project/protocol.md#history)、[奖励设计](../project/control.md#progress) |
+| M3《四足机器人速度跟踪策略的消融与闭环验证》 | 19 | 哪项改进起作用，水平精度、转向和抗扰如何权衡 | [六组消融](../project/results.md)、[辨识与闭环](../project/adaptation.md) |
+| 终稿《四足机器人速度跟踪与足端摩擦辨识研究》 | 24 | 综合前述证据，确定最终模型并界定结论的适用范围 | [模型接口](../project/policy.md)、[逐帧复算](../project/evidence.md)、[提交核对表](./checklist.md) |
 
-终稿前四页依次为封面、中文摘要、英文摘要和目录。正文与参考文献共 15 页，附录 2 页。下面保留两种语言的摘要。图表索引按正文编号排列，页码从引言起算。
+终稿前四页依次为封面、中文摘要、英文摘要和目录。正文与参考文献共 15 页，附录 5 页。下面保留两种语言的摘要。图表索引按正文编号排列，页码从引言起算。
+
+## 阶段报告的原始记录
+
+三份阶段报告末尾均附有可点击的运行编号和文件索引。公开的 [SwanLab 项目](https://swanlab.cn/@NayukiChiba/WHU-Embodied-Intelligence) 用于核对标量曲线。[reproduction-v1 发布页](https://github.com/NayukiChiba/go2locomotion/releases/tag/reproduction-v1) 的 Source code (zip) 包含图表和统计文件，`go2-reproduction-v1.zip` 提供正式实验的检查点、训练日志与轨迹。下载和复核步骤见项目根目录 README。
+
+- M1 第 2–3 页分别展示复测曲线和逐轮数据。查看[短训 10 轮](https://swanlab.cn/@NayukiChiba/WHU-Embodied-Intelligence/runs/zlf0k4rx/chart)与[恢复 3 轮](https://swanlab.cn/@NayukiChiba/WHU-Embodied-Intelligence/runs/u30b434q/chart)。首次验收见[进展记录](./plan/m1-progress.md)，短训原始检查点未收入正式实验包。
+- M2 第 3–9 页列出先导试验、早期基线、正式对照和独立检验。按[批次索引](https://github.com/NayukiChiba/go2locomotion/blob/reproduction-v1/outputs/runs/go2study-20261212-121328/swanlab.csv)匹配训练名，在[结果目录](https://github.com/NayukiChiba/go2locomotion/tree/reproduction-v1/outputs/figures/go2study-20261212-121328/results)核对原图与逐回合记录。
+- M3 第 14–19 页列出训练曲线、分段跟踪、配对差、侧推超时和 18 个检查点。[运行表](https://github.com/NayukiChiba/go2locomotion/blob/reproduction-v1/outputs/figures/go2study-m3-20261213-01/results/runs.csv)中 15 个编号可查到公开曲线，3 个 `reward_only` 运行使用[逐轮训练表](https://github.com/NayukiChiba/go2locomotion/blob/reproduction-v1/outputs/figures/go2study-m3-20261213-01/results/training.csv)与批次下的 `raw/reward_only*.log` 核验。原生截图见[回放帧清单](https://github.com/NayukiChiba/go2locomotion/blob/reproduction-v1/outputs/figures/go2study-m3-20261213-01/viewer/frames.csv)，摩擦估计与闭环结果见[辨识实验目录](https://github.com/NayukiChiba/go2locomotion/tree/reproduction-v1/outputs/runs/identification)。
 
 ## 终稿摘要 {#abstract}
 
@@ -41,7 +49,7 @@ We trained and evaluated a foot–ground friction estimator on 540 separately co
 4. **跟踪与恢复结果**从[训练曲线](../project/results.md#training)读到[奖励与漂移的交互效应](../project/results.md#interaction)。[完整条件表](../project/results.md#all)可分场景和传感器条件查看。图 5 的机器人仍然站立，是否按时恢复要看连续稳定窗口。
 5. **在线摩擦辨识**先验证[接触条件](../project/adaptation.md#contact)，再检查[采集划分](../project/adaptation.md#split)、估计器误差和新策略闭环表现。离线预测误差与控制收益分别检验。
 6. **结论与局限**结合[坡面结果](../project/results.md#slope)和[最终选型](../project/adaptation.md#decision)理解为何保留组合策略的 47 维输入。[适用范围](../project/results.md#limits)与[下一轮实验](../project/adaptation.md#next)说明哪些推断仍待验证。
-7. **附录**列出超参数、模型接口、[单次运行](../project/commands.md)、[批量实验](../project/batch-commands.md)及图像索引。复核无需重新训练，先完成[下载与验证](../project/reproduction.md)。
+7. **附录**列出超参数、模型接口、[单次运行](../project/commands.md)、[批量实验](../project/batch-commands.md)及图像索引。附录 A 的四小节依次说明如何取得归档、加载模型、运行仿真和管理批量实验，附录 B 按图号定位原始记录。复核已有结果可直接从[下载与验证](../project/reproduction.md)开始。
 
 ## 终稿的 13 张表 {#tables}
 
@@ -86,10 +94,8 @@ We trained and evaluated a foot–ground friction estimator on 540 separately co
 | `make final` | 仅生成 `build/final.pdf` |
 | `shasum -a 256 -c template.sha256` | 核对模板原始文件是否发生变化 |
 
-公开项目忽略整个 `go2locomotion-reports/` 目录。克隆项目不会自动下载论文，两个仓库分别提交。编译默认留空署名。仅在仓库外的提交副本填写身份信息，按[课程要求](./requirements/submission.md)核对文件名、PDF 封面和附件。
+公开项目忽略整个 `go2locomotion-reports/` 目录。克隆项目不会自动下载论文，两个仓库分别提交。全新克隆默认留空署名。需要署名时按私有仓库的说明设置本地署名文件，按[课程要求](./requirements/submission.md)核对文件名、PDF 封面和附件。
 
-## 引用与 AI 辅助声明 {#integrity}
-
-本文使用 OpenAI Codex 辅助编程、实验调度、数据核验、图表制作和论文撰写。作者对实验结论与提交内容负责。
+## 图表来源与引用 {#integrity}
 
 仿真截图来自 MuJoCo 原生窗口，统计图由同批实验记录绘制。论文用矢量图排版，网页提供对应曲线、原图及数据来源。参见[研究依据与软件来源](../project/references.md)及[课程学术规范](./requirements/submission.md)。

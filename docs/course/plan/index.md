@@ -14,8 +14,8 @@ description: Go2 课程项目从环境验证到最终交付的 19 个执行节�
 
 | 节点 | 阶段材料 | 完成情况 |
 | --- | --- | --- |
-| M1 | [环境验证](./m1-environment.md) · [进展说明](./m1-progress.md) | 完成短训、断点恢复和一页报告 |
-| M2 | [基线与方案](./m2-baseline.md) · [对照实验日志](./go2study.md) | Colab 完成三种子基线，形成两页方案 |
+| M1 | [环境验证](./m1-environment.md) · [进展说明](./m1-progress.md) | 完成短训、断点恢复及复测记录 |
+| M2 | [基线与方案](./m2-baseline.md) · [对照实验日志](./go2study.md) | Colab 完成三种子基线，整理方案及基线图表 |
 | M3 | [改进与消融](./m3-experiments.md) | 六组主实验与独立辨识对照已冻结，选用 progress42 |
 | M4 | [提交计划](./m4-submission.md) | 模型和论文已整理，课程渠道提交需单独确认 |
 

@@ -86,7 +86,7 @@ MUJOCO_GL=egl python main.py evaluate \
 | --- | --- | --- |
 | Git 的 `outputs/runs/go2study-20261212-121328/` | 训练时间线、依赖版本、源提交和 273 项 Drive 文件校验清单 | `swanlab.csv` 每行对应一个训练分段。按 run、训练种子、父权重、父运行 ID、更新区间和 SHA-256 追踪来源。end_exclusive 是不含的终点，例如 [251, 301) 表示新增 50 轮。 |
 | Git 的 `outputs/figures/go2study-20261212-121328/` | 报告所用曲线、逐回合表、统计表、配对差值、噪声记录和 8 张图 | 先查 `results/summary.csv` 与 `holdout/summary.csv`，后缀 _var 表示种子间样本方差。用同目录的 `episodes.csv` 和 `per_seed.csv` 追到单次结果。 |
-| [SwanLab 项目](https://swanlab.cn/@NayukiChiba/WHU-Embodied-Intelligence) | 25 个离线运行同步后的训练指标与配置 | 训练结束后在本机同步，按运行 ID 查询。已核对每条记录的最后一步与回报。查看曲线需要项目访问权限，恢复模型使用 Drive 权重。 |
+| [SwanLab 项目](https://swanlab.cn/@NayukiChiba/WHU-Embodied-Intelligence) | 25 个离线运行同步后的训练指标与配置 | 训练结束后在本机同步，按运行 ID 查询。已核对每条记录的最后一步与回报。项目已公开，恢复模型可使用发布包中的权重。 |
 | Google Drive 的 `MyDrive/go2locomotion/outputs/go2study-20261212-121328/` | 177 份中间及终点权重、25 份 run.json 与 25 个同名训练日志包、轨迹、回放和复现材料 | 权重路径如 `balance42/model_499.pt`。同名 .tar.gz 包内有 TensorBoard 事件、SwanLab 离线记录和控制台日志。逐步轨迹见 main42、main43、main44、smooth 及 holdout 下的分组。 |
 
 本地最初的 `outputs/go2study-20261212-121328/` 是从 Colab 下载的工作副本，用于同步和校验，并非第二次训练。现归入同批次的 `outputs/runs/go2study-20261212-121328/raw/`，沿用项目已有忽略规则。该副本含各段终点，缺少部分中间权重，完整权重以 Drive 为准。Git 忽略不执行上传。新运行要先确认云端文件完整，再清理本机副本。

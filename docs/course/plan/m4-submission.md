@@ -6,8 +6,8 @@
 
 - 入选 `progress42/model_499.pt`，SHA-256 为 `014810048817a7910ba0944e5abd0e701f786c9be19fcd0a2b98c3a38c276a13`。47 维输入，12 维关节动作。导出文件 `actor.jit` 包含经验归一化。完整观测顺序与动作映射见 [基线技术说明](./m2-baseline.md#m2-1)。
 - 新建 Python 3.13 环境，固定 protobuf 6.33.6 并按已记录依赖安装。在 16 个环境短训两轮，共 768 环境步。独立白噪声平地种子 89000 完成 1000 步，水平 RMSE 0.15570 m/s，偏航 RMSE 0.22548 rad/s，导出与参考策略的逐步动作最大绝对差为零。
-- 在项目根目录运行 `make -C go2locomotion-reports` 编译四份 PDF。M1 一页、M2 两页、M3 十三页。终稿共二十一页，包含封面、中英文摘要、目录各一页，正文及参考文献十五页，附录两页。图表来自实验记录，三类场景各四张原生窗口截图，另有一张恢复失败截图。失败样本为 reward_only44、漂移侧推 86000、7.9 秒，首次持续稳定耗时 4.22 秒。
-- 使用 `python main.py verify` 复核实验，首次冻结使用 `python main.py freeze`。论文输出至 `go2locomotion-reports/build/`，权重保存在 `outputs/course/model/`，冻结索引位于 `outputs/runs/identification/freeze.json`。按提交规范单独整理报告、模型、图片和代码，核对压缩包文件名。课程渠道提交及回执由作者处理。
+- 在[独立论文仓库](../reports.md#build)根目录运行 `make` 编译四份 PDF。M1 一页、M2 两页、M3 十三页。终稿共二十一页，包含封面、中英文摘要、目录各一页，正文及参考文献十五页，附录两页。图表来自实验记录，三类场景各四张原生窗口截图，另有一张恢复失败截图。失败样本为 reward_only44、漂移侧推 86000、7.9 秒，首次持续稳定耗时 4.22 秒。
+- 使用 `python main.py verify` 复核实验，首次冻结使用 `python main.py freeze`。论文输出至独立论文仓库的 `build/`，权重保存在 `outputs/course/model/`，冻结索引位于 `outputs/runs/identification/freeze.json`。按提交规范单独整理报告、模型、图片和代码，核对压缩包文件名。课程渠道提交及回执由作者处理。
 
 ## 导出策略并验证复现 {#m4-1}
 

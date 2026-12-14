@@ -27,7 +27,7 @@
 
 ## 论文编译与提交材料
 
-安装带中文组件的 TeX Live、latexmk、Biber 和 GNU Make。项目根目录下运行 `make -C go2locomotion-reports` 编译全部论文，单独编译终稿用 `make -C go2locomotion-reports final`。正文模板、图片、参考文献和统计表都在 `go2locomotion-reports/` 内，输出为 `build/*.pdf`。本地署名文件 `identity.local.tex` 不进入公开仓库。
+对照[四份论文与图表索引](./reports.md)检查编译环境、图表编号和证据。论文在独立的私有仓库中编译，默认不含个人署名。仅在仓库外的提交副本填写个人信息，复核封面及 PDF 元数据后再打包。
 
 | 提交项目 | 解压后如何核对 |
 | --- | --- |

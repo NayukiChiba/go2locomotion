@@ -406,6 +406,8 @@ release/
 
 uv.lock
 
+# 独立管理的论文仓库
+/go2locomotion-reports/
 
 /outputs/runs/identification/*/
 /outputs/runs/identification/*.npz

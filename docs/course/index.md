@@ -2,7 +2,7 @@
 
 《强化学习与机器人控制》综合作业选择**赛道 A 的四足机器人速度跟踪**。本项目使用 Unitree Go2 复现平地对角小跑，研究速度奖励、陀螺仪零偏和足端摩擦辨识对跟踪及侧推恢复的影响。正式实验使用 Colab T4，按个人作业准备材料。
 
-[原始要求](./requirements/index.md) · [进度与评分](./requirements/schedule.md) · [阶段计划](./plan/index.md) · [逐项核对表](./checklist.md)
+[原始要求](./requirements/index.md) · [进度与评分](./requirements/schedule.md) · [阶段计划](./plan/index.md) · [四份论文与图表索引](./reports.md) · [逐项核对表](./checklist.md)
 
 ## 1　确定选题与验收条件
 
@@ -36,13 +36,13 @@
 
 ## 5　M4 编制论文与提交包
 
-最终截止时间为 **2027 年 1 月 10 日 23:59（北京时间）**。在有完整 TeX Live 的机器上，从仓库根目录执行以下命令。
+最终截止时间为 **2027 年 1 月 10 日 23:59（北京时间）**。论文由独立私有仓库管理。先按[编译说明](./reports.md#build)准备源码和 TeX Live，再在论文仓库根目录运行以下命令。
 
 ```bash
-make -C go2locomotion-reports
+make
 ```
 
-`go2locomotion-reports/build/` 产出四份 PDF。终稿使用武汉大学模板，前置部分包含校版封面、独立中英文摘要和目录，正文与参考文献 15 页，附录 2 页。核对署名、图表编号、超参数、模型接口、文献和 AI 声明。
+论文仓库的 `build/` 产出四份 PDF。终稿使用武汉大学模板，前置部分包含校版封面、独立中英文摘要和目录，正文与参考文献 15 页，附录 2 页。核对署名、图表编号、超参数、模型接口、文献和 AI 声明。
 
 1. 按[提交规范](./requirements/submission.md)整理工程、说明、模型、报告和独立图片。权重、控制接口与验证回合应对应同一个运行编号。
 2. 在干净目录解压后执行 `shasum -a 256 -c SHA256SUMS` 和 `python main.py verify`。检查 `figures/paper/` 的图题与报告一致，抽查原始截图和 `frames.csv` 的对应关系。

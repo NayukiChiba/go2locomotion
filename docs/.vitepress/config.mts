@@ -18,6 +18,7 @@ export default defineConfig({
           text: '课程资料',
           items: [
             { text: '课程全流程', link: '/course/' },
+            { text: '四份论文与图表索引', link: '/course/reports' },
             { text: '论文与提交核对表', link: '/course/checklist' }
           ]
         },
